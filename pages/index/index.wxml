@@ -1,0 +1,240 @@
+<view class="page-shell">
+  <!-- 顶部纯净避让微信胶囊栏 -->
+  <view class="custom-nav custom-nav--transparent" style="height: {{navTotalHeight}}px;"></view>
+
+  <view class="page-content s1-body" style="padding-top: {{navTotalHeight + 6}}px; padding-bottom: {{safeBottom + 106}}px;">
+    <!-- 品牌大字头 + 个人头像钮 + 口令加入 -->
+    <view class="s1-header">
+      <text class="s1-brand" bindlongpress="openModeSheet">齐了么</text>
+      <view class="s1-top-actions">
+        <view
+          class="profile-avatar-btn {{hasSetNickname ? '' : 'profile-avatar-btn--guest'}}"
+          style="{{hasSetNickname ? ('background: ' + profileAvatarBg + '; color: ' + profileAvatarFg + ';') : ''}}"
+          bindtap="openProfileSheet"
+        >
+          <text wx:if="{{hasSetNickname}}" class="profile-avatar-char">{{profileAvatarChar}}</text>
+          <view wx:else class="ico ico-user-blue"></view>
+        </view>
+        <view class="join-code-pill" bindtap="openJoinSheet">口令加入</view>
+      </view>
+    </view>
+
+    <!-- 进行中 -->
+    <block wx:if="{{openList.length > 0}}">
+      <view class="s1-section-head">
+        <text class="s1-section-label">进行中</text>
+        <text wx:if="{{hasAnyRoom}}" class="s1-manage-btn" bindtap="onToggleEditList">{{editingList ? '完成' : '管理'}}</text>
+      </view>
+
+      <view
+        wx:for="{{openList}}"
+        wx:key="id"
+        class="card s1-hero-card"
+        bindtap="onTapOpenCard"
+        bindlongpress="onLongPressCard"
+        data-id="{{item.id}}"
+        data-title="{{item.title}}"
+      >
+        <view class="s1-card-top">
+          <text class="s1-card-title">{{item.title}}</text>
+          <view class="s1-card-right">
+            <view
+              wx:if="{{editingList}}"
+              class="delete-pill"
+              catchtap="onTapDeleteCard"
+              data-id="{{item.id}}"
+              data-title="{{item.title}}"
+            >删除</view>
+            <block wx:else>
+              <view class="progress-pill tabular">{{item.progressText}}</view>
+              <view class="ico ico-chevron-gray"></view>
+            </block>
+          </view>
+        </view>
+
+        <view wx:if="{{item.avatars.length > 0}}" class="s1-avatars-row">
+          <view class="avatar-stack">
+            <view
+              wx:for="{{item.avatars}}"
+              wx:for-item="av"
+              wx:key="key"
+              class="avatar {{av.cls}}"
+            >{{av.char}}</view>
+          </view>
+        </view>
+
+        <view class="hairline s1-divider"></view>
+
+        <view class="s1-info-list">
+          <view class="s1-info-row">
+            <view class="s1-info-left">
+              <view class="s1-icon-box s1-icon-box--green">
+                <view class="ico ico-cal-green"></view>
+              </view>
+              <view class="s1-info-text">
+                <text class="s1-info-value">{{item.bestTimeTitle}}</text>
+              </view>
+            </view>
+            <text class="s1-info-hint">{{item.bestTimeHint}}</text>
+          </view>
+
+          <view wx:if="{{item.hasSpots}}" class="s1-info-row">
+            <view class="s1-info-left">
+              <view class="s1-icon-box s1-icon-box--blue">
+                <view class="ico ico-pin-blue"></view>
+              </view>
+              <view class="s1-info-text">
+                <text class="s1-info-value s1-info-value--ellipsis">{{item.bestSpotName}}</text>
+                <text wx:if="{{item.bestSpotSubAddress}}" class="s1-info-addr">{{item.bestSpotSubAddress}}</text>
+              </view>
+            </view>
+            <text class="s1-info-hint {{item.bestSpotTone === 'green' ? 's1-info-hint--green' : (item.bestSpotTone === 'red' ? 's1-info-hint--red' : '')}}">{{item.bestSpotHint}}</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 约好了 -->
+    <block wx:if="{{lockedList.length > 0}}">
+      <view class="s1-section-head">
+        <text class="s1-section-label">约好了</text>
+        <text wx:if="{{openList.length === 0 && hasAnyRoom}}" class="s1-manage-btn" bindtap="onToggleEditList">{{editingList ? '完成' : '管理'}}</text>
+      </view>
+
+      <view
+        wx:for="{{lockedList}}"
+        wx:key="id"
+        class="card s1-done-card"
+        bindtap="onTapLockedCard"
+        bindlongpress="onLongPressCard"
+        data-id="{{item.id}}"
+        data-title="{{item.title}}"
+      >
+        <view class="s1-done-top">
+          <text class="s1-done-title">{{item.title}}</text>
+          <view class="s1-card-right">
+            <view
+              wx:if="{{editingList}}"
+              class="delete-pill"
+              catchtap="onTapDeleteCard"
+              data-id="{{item.id}}"
+              data-title="{{item.title}}"
+            >删除</view>
+            <block wx:else>
+              <view class="done-pill">约好了</view>
+              <view class="ico ico-chevron-gray"></view>
+            </block>
+          </view>
+        </view>
+        <view class="s1-done-bottom">
+          <view class="s1-done-meta tabular">
+            <text>{{item.summaryTime}}</text>
+            <block wx:if="{{item.summarySpot}}">
+              <text class="sep-dot">·</text>
+              <text>{{item.summarySpot}}</text>
+            </block>
+          </view>
+          <view wx:if="{{item.avatars.length > 0}}" class="avatar-stack">
+            <view
+              wx:for="{{item.avatars}}"
+              wx:for-item="av"
+              wx:key="key"
+              class="avatar avatar--sm {{av.cls}}"
+            >{{av.char}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 纯净空态 -->
+    <view wx:if="{{!loading && openList.length === 0 && lockedList.length === 0}}" class="s1-empty card">
+      <text class="s1-empty-title">还没有约局</text>
+      <text class="s1-empty-sub">点下面发起一场，发到微信群里大家一起选</text>
+    </view>
+  </view>
+
+  <!-- 底部固定纯平蓝按钮 -->
+  <view class="bottom-dock--clean" style="padding-bottom: {{safeBottom + 16}}px;">
+    <button class="primary-btn" bindtap="onTapCreate">
+      <view class="ico ico-plus-white"></view>
+      <text>发起约局</text>
+    </button>
+  </view>
+
+  <!-- 口令加入弹层（同时支持 6 位口令 & YJ1. 离线同步短口令） -->
+  <view wx:if="{{showJoinSheet}}" class="sheet-mask" bindtap="closeJoinSheet">
+    <view class="sheet-panel" style="padding-bottom: {{safeBottom + 24}}px;" catchtap="noop">
+      <view class="sheet-grabber"></view>
+      <view class="sheet-header">
+        <text class="sheet-title">口令加入</text>
+        <view class="sheet-close-btn" bindtap="closeJoinSheet">
+          <view class="ico ico-x-gray"></view>
+        </view>
+      </view>
+
+      <view class="join-input-head">
+        <text class="join-input-hint">输入 6 位口令，或粘贴好友发来的选档码</text>
+        <text class="join-paste-btn" bindtap="onPasteClipboard">粘贴</text>
+      </view>
+
+      <textarea
+        class="join-textarea"
+        value="{{joinCodeInput}}"
+        placeholder="输入 6 位口令，比如 LAOYOU"
+        placeholder-class="join-placeholder"
+        maxlength="600"
+        auto-height="{{false}}"
+        bindinput="onJoinInput"
+      />
+
+      <view wx:if="{{joinError}}" class="join-error">{{joinError}}</view>
+
+      <button class="primary-btn join-confirm-btn {{joining ? 'primary-btn--disabled' : ''}}" bindtap="onConfirmJoin">进入约局</button>
+    </view>
+  </view>
+
+  <!-- 云端同步诊断轻弹层（长按左上角齐了么查看） -->
+  <view wx:if="{{showModeSheet}}" class="sheet-mask" bindtap="closeModeSheet">
+    <view class="sheet-panel" style="padding-bottom: {{safeBottom + 24}}px;" catchtap="noop">
+      <view class="sheet-grabber"></view>
+      <view class="sheet-header">
+        <text class="sheet-title">同步状态</text>
+        <view class="sheet-close-btn" bindtap="closeModeSheet">
+          <view class="ico ico-x-gray"></view>
+        </view>
+      </view>
+
+      <view class="diag-list">
+        <view class="diag-row">
+          <text class="diag-label">当前状态</text>
+          <view class="diag-badge {{diagTone === 'green' ? 'diag-badge--green' : (diagTone === 'blue' ? 'diag-badge--blue' : 'diag-badge--gray')}}">{{diagStatusLabel}}</view>
+        </view>
+        <view class="diag-row">
+          <text class="diag-label">同步通道</text>
+          <text class="diag-val tabular">{{diagEnvShort}}</text>
+        </view>
+      </view>
+
+      <text class="mode-desc">{{diagDesc}}</text>
+
+      <view wx:if="{{diagLastError}}" class="diag-err-box">
+        <text class="diag-err-label">最近异常</text>
+        <text class="diag-err-text">{{diagLastError}}</text>
+      </view>
+
+      <button class="primary-btn" bindtap="closeModeSheet">知道了</button>
+    </view>
+  </view>
+
+  <!-- 个人名字与头像配色弹层 -->
+  <profile-sheet
+    visible="{{showProfileSheet}}"
+    nickname="{{profileNickname}}"
+    avatarColor="{{profileAvatarColor}}"
+    allowClose="{{true}}"
+    hintTitle="我的名字"
+    safeBottom="{{safeBottom}}"
+    bind:save="onSaveProfile"
+    bind:close="onCloseProfileSheet"
+  />
+</view>

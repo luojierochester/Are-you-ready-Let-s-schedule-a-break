@@ -1,0 +1,2487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>齐了么 · Apple HIG 视觉原型 v2</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var s = params.get('screen');
+      if (!s && window.location.hash) {
+        var m = window.location.hash.match(/screen=(\d)/) || window.location.hash.match(/^#(\d)$/);
+        if (m) s = m[1];
+      }
+      if (s && ['1', '2', '3', '4', '5'].indexOf(s) !== -1) {
+        document.documentElement.setAttribute('data-single-screen', s);
+      }
+    })();
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background: #E8E8ED;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ================================================================
+       Overview Artboard Layout (Default Mode)
+       ================================================================ */
+    .board-header {
+      max-width: 2140px;
+      margin: 0 auto;
+      padding: 36px 40px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .board-title {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      color: var(--text-primary);
+    }
+
+    .board-meta {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .board-grid {
+      max-width: 2140px;
+      margin: 0 auto;
+      padding: 8px 40px 64px;
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 32px;
+      overflow-x: auto;
+    }
+
+    .screen-slot {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .slot-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: -0.01em;
+    }
+
+    .phone-frame {
+      width: var(--viewport-w);
+      height: var(--viewport-h);
+      background: var(--bg-canvas);
+      border-radius: 44px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ================================================================
+       Single-Screen Capture Mode (?screen=1..5) — Exact 390×844
+       ================================================================ */
+    html[data-single-screen],
+    html[data-single-screen] body {
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      background: var(--bg-canvas);
+    }
+
+    html[data-single-screen] .board-header,
+    html[data-single-screen] .slot-label {
+      display: none !important;
+    }
+
+    html[data-single-screen] .board-grid {
+      padding: 0;
+      margin: 0;
+      gap: 0;
+      display: block;
+      overflow: hidden;
+    }
+
+    html[data-single-screen] .screen-slot {
+      display: none;
+    }
+
+    html[data-single-screen="1"] .screen-slot[data-screen="1"],
+    html[data-single-screen="2"] .screen-slot[data-screen="2"],
+    html[data-single-screen="3"] .screen-slot[data-screen="3"],
+    html[data-single-screen="4"] .screen-slot[data-screen="4"],
+    html[data-single-screen="5"] .screen-slot[data-screen="5"] {
+      display: block;
+    }
+
+    html[data-single-screen] .phone-frame {
+      width: 390px;
+      height: 844px;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    /* ================================================================
+       Shared iOS + WeChat Mini Program System Chrome
+       ================================================================ */
+    .sys-top {
+      position: relative;
+      height: var(--safe-top);
+      flex: 0 0 var(--safe-top);
+      width: 100%;
+      z-index: 20;
+    }
+
+    .status-bar {
+      height: 44px;
+      padding: 12px 24px 0 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .status-time {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-primary);
+    }
+
+    .wx-nav {
+      height: 44px;
+      padding: 0 12px 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .nav-back {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      color: var(--text-primary);
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .nav-center-title {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .wx-capsule {
+      width: 87px;
+      height: 32px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-capsule);
+      border: 0.5px solid var(--capsule-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      padding: 0 4px;
+      backdrop-filter: blur(12px);
+    }
+
+    .wx-capsule-divider {
+      width: 0.5px;
+      height: 17px;
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    .home-indicator {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 134px;
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: rgba(29, 29, 31, 0.22);
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    /* ================================================================
+       Shared Apple Primitives (Pure Solid Blue, Whisper Shadows)
+       ================================================================ */
+    .screen-body {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      padding: 0 var(--page-x);
+      overflow: hidden;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+    }
+
+    .hairline {
+      height: 1px;
+      background: var(--divider-soft);
+      width: 100%;
+    }
+
+    .sep-dot {
+      display: inline-block;
+      margin: 0 3px;
+      opacity: 0.55;
+      font-weight: 500;
+    }
+
+    .primary-btn {
+      width: 100%;
+      height: 54px;
+      border: none;
+      border-radius: var(--radius-btn);
+      background: var(--color-blue);
+      color: var(--text-inverse);
+      font-family: var(--font-sans);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: var(--shadow-primary-btn);
+      cursor: pointer;
+    }
+
+    .secondary-btn {
+      height: 54px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-btn);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .bottom-dock {
+      padding: 12px 20px 30px;
+      background: var(--bg-frosted);
+      backdrop-filter: blur(20px);
+      border-top: 0.5px solid rgba(0, 0, 0, 0.04);
+      flex: 0 0 auto;
+    }
+
+    .bottom-dock--frosted-fade {
+      padding: 18px 20px 30px;
+      background: linear-gradient(180deg, rgba(245, 245, 247, 0) 0%, rgba(245, 245, 247, 0.92) 28%, #F5F5F7 100%);
+      border-top: none;
+      flex: 0 0 auto;
+    }
+
+    .bottom-dock--clean {
+      background: transparent;
+      backdrop-filter: none;
+      border-top: none;
+      padding: 10px 20px 32px;
+    }
+
+    /* Avatars (Subdued Apple Contacts Pastels) */
+    .avatar-stack {
+      display: flex;
+      align-items: center;
+    }
+
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--radius-pill);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+      border: 2px solid #FFFFFF;
+      margin-left: -6px;
+    }
+
+    .avatar:first-child {
+      margin-left: 0;
+    }
+
+    .avatar--sm {
+      width: 24px;
+      height: 24px;
+      font-size: 12px;
+      margin-left: -6px;
+      border: 1.5px solid #FFFFFF;
+    }
+
+    .avatar--1 { background: var(--avatar-1-bg); color: var(--avatar-1-fg); }
+    .avatar--2 { background: var(--avatar-2-bg); color: var(--avatar-2-fg); }
+    .avatar--3 { background: var(--avatar-3-bg); color: var(--avatar-3-fg); }
+    .avatar--4 { background: var(--avatar-4-bg); color: var(--avatar-4-fg); }
+    .avatar--5 { background: var(--avatar-5-bg); color: var(--avatar-5-fg); }
+    .avatar--6 { background: var(--avatar-6-bg); color: var(--avatar-6-fg); }
+    .avatar--empty {
+      background: #F5F5F7;
+      color: var(--text-tertiary);
+      border: 1.5px dashed #C7C7CC;
+      margin-left: -4px;
+    }
+
+    /* ================================================================
+       SCREEN 1 · 首页（我的约局）
+       ================================================================ */
+    .s1-header {
+      padding: 6px 4px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .s1-brand {
+      font-size: var(--text-hero);
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      line-height: 1.12;
+      color: var(--text-primary);
+    }
+
+    .join-code-pill {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--color-blue-soft);
+      color: var(--color-blue);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .s1-section-label {
+      margin: 24px 0 10px 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .s1-hero-card {
+      padding: 20px;
+    }
+
+    .s1-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .s1-card-title {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-snug);
+      color: var(--text-primary);
+    }
+
+    .s1-card-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .progress-pill {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      background: var(--color-green-soft);
+      color: var(--color-green-text);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .s1-avatars-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+    }
+
+    .s1-divider {
+      margin: 16px 0;
+    }
+
+    .s1-info-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .s1-info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .s1-info-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .s1-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 38px;
+    }
+
+    .s1-icon-box--green {
+      background: var(--color-green-soft);
+      color: var(--color-green-text);
+    }
+
+    .s1-icon-box--blue {
+      background: var(--color-blue-soft);
+      color: var(--color-blue);
+    }
+
+    .s1-info-value {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: var(--tracking-snug);
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .s1-info-hint {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .s1-info-hint--green {
+      color: var(--color-green-text);
+    }
+
+    /* Compact Locked Secondary Card */
+    .s1-done-card {
+      padding: 16px 18px 17px 20px;
+    }
+
+    .s1-done-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .s1-done-title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: var(--tracking-snug);
+      color: var(--text-primary);
+    }
+
+    .done-pill {
+      height: 25px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-control);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .s1-done-bottom {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .s1-done-meta {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    /* ================================================================
+       SCREEN 2 · 发起约局
+       ================================================================ */
+    .page-title-row {
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .page-title {
+      font-size: var(--text-title);
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      line-height: 1.15;
+      color: var(--text-primary);
+    }
+
+    .s2-cards {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .s2-card {
+      padding: 14px 16px;
+    }
+
+    .s2-topic-box {
+      height: 44px;
+      padding: 0 10px 0 13px;
+      border-radius: 13px;
+      background: #F7F7F9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .s2-topic-inner {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .s2-topic-text {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-snug);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .s2-caret {
+      width: 2px;
+      height: 22px;
+      border-radius: 1px;
+      background: var(--color-blue);
+      margin-left: 2px;
+      opacity: 0.78;
+    }
+
+    .s2-clear-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: none;
+      background: #DCDCE2;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 20px;
+      cursor: pointer;
+    }
+
+    .s2-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+    }
+
+    .s2-label-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .s2-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .s2-count-gray {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-tertiary);
+    }
+
+    .s2-more-link {
+      border: none;
+      background: transparent;
+      color: var(--color-blue);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .date-pill-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+    }
+
+    .date-pill {
+      height: 56px;
+      border: none;
+      border-radius: 14px;
+      background: var(--bg-control);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-family: var(--font-sans);
+      cursor: pointer;
+    }
+
+    .date-pill.is-active {
+      background: var(--color-blue);
+      color: #FFFFFF;
+    }
+
+    .date-pill-num {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.15;
+    }
+
+    .date-pill-day {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      line-height: 1.1;
+    }
+
+    .date-pill.is-active .date-pill-day {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    /* Segmented Control */
+    .segmented {
+      background: var(--bg-track);
+      border-radius: var(--radius-segment);
+      padding: 3px;
+      height: 40px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+    }
+
+    .seg-item {
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .seg-item.is-active {
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-segment);
+    }
+
+    /* iOS Switch + Expanded VIP Row */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 32px;
+    }
+
+    .switch-label {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .ios-switch {
+      width: 50px;
+      height: 30px;
+      border-radius: var(--radius-pill);
+      background: #E5E5EA;
+      padding: 2px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .ios-switch.is-on {
+      background: var(--color-green);
+      justify-content: flex-end;
+    }
+
+    .ios-switch-knob {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.16);
+    }
+
+    .vip-inline-bar {
+      margin-top: 10px;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 12px;
+      background: var(--bg-control);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .vip-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .vip-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--avatar-4-bg);
+      color: var(--avatar-4-fg);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vip-prefix {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .vip-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .vip-edit {
+      border: none;
+      background: transparent;
+      color: var(--color-blue);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* Candidate Restaurants */
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .place-chip {
+      height: 33px;
+      padding: 0 10px 0 12px;
+      border-radius: var(--radius-pill);
+      background: var(--color-blue-soft);
+      color: var(--color-blue-text);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .place-chip-x {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(0, 102, 214, 0.14);
+      color: var(--color-blue-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .venue-input-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .venue-input-field {
+      flex: 1;
+      height: 38px;
+      padding: 0 12px;
+      border: none;
+      outline: none;
+      border-radius: 12px;
+      background: var(--bg-control);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--text-primary);
+    }
+
+    .venue-input-field::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .venue-add-icon-btn {
+      width: 38px;
+      height: 38px;
+      border: none;
+      border-radius: 12px;
+      background: var(--color-blue-soft);
+      color: var(--color-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 38px;
+      cursor: pointer;
+    }
+
+    .quick-add-row {
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: nowrap;
+    }
+
+    .quick-chip {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: var(--bg-control);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* ================================================================
+       SCREEN 3 · 填档与选址（核心交互页）
+       ================================================================ */
+    .s3-top-row {
+      padding: 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .s3-title {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      line-height: 1.15;
+    }
+
+    .nick-pill-subtle {
+      height: 32px;
+      padding: 0 11px 0 5px;
+      border-radius: var(--radius-pill);
+      background: #EAEAEF;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .nick-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--avatar-1-bg);
+      color: var(--avatar-1-fg);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Time Matrix Card with Embedded Brush */
+    .matrix-card {
+      margin-top: 12px;
+      padding: 14px 16px 15px;
+    }
+
+    .brush-bar-inline {
+      height: 40px;
+      padding: 3px;
+      border-radius: 13px;
+      background: var(--bg-control);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+    }
+
+    .brush-btn {
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .brush-btn.is-active {
+      background: #FFFFFF;
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: var(--shadow-segment);
+    }
+
+    .brush-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .brush-dot--free { background: var(--color-green); }
+    .brush-dot--maybe { background: var(--color-amber); }
+    .brush-dot--busy { background: #B8B8BE; }
+
+    .matrix-grid {
+      margin-top: 13px;
+      display: grid;
+      grid-template-columns: 52px repeat(4, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .matrix-corner-hint {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-tertiary);
+      line-height: 1.2;
+    }
+
+    .matrix-col-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding-bottom: 2px;
+    }
+
+    .matrix-weekday {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .matrix-date {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      line-height: 1.15;
+    }
+
+    .matrix-row-label {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .matrix-row-label--tea {
+      font-size: 14px;
+    }
+
+    .slot-tile {
+      height: 42px;
+      border-radius: var(--radius-tile);
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .slot-tile--free {
+      background: var(--color-green);
+      color: #FFFFFF;
+    }
+
+    .slot-tile--maybe {
+      background: var(--color-amber-soft);
+      color: var(--color-amber-text);
+    }
+
+    .slot-tile--busy {
+      background: var(--bg-control);
+      color: #C7C7CC;
+    }
+
+    /* Venue Voting Card (Explicit Text Pills!) */
+    .venue-card {
+      margin-top: 12px;
+      padding: 14px 16px 10px;
+    }
+
+    .venue-card-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .venue-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--divider-soft);
+    }
+
+    .venue-item:last-of-type {
+      border-bottom: none;
+    }
+
+    .venue-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .venue-name {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+
+    .vote-pills {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+
+    .vote-pill {
+      width: 54px;
+      height: 36px;
+      border-radius: 11px;
+      border: none;
+      background: var(--bg-control);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .vote-pill + .vote-pill {
+      margin-left: 6px;
+    }
+
+    /* Extra anti-misclick buffer before "不去" */
+    .vote-pill--veto {
+      margin-left: 10px !important;
+    }
+
+    .vote-pill--want.is-active {
+      background: var(--color-blue);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .vote-pill--ok.is-active {
+      background: var(--color-green-soft);
+      color: var(--color-green-text);
+      font-weight: 600;
+    }
+
+    .vote-pill--veto.is-active {
+      background: var(--color-red);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .veto-tray {
+      margin-top: 9px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--bg-veto-tray);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .veto-reason {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: #FFFFFF;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .veto-reason.is-active {
+      background: var(--color-red);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .add-venue-btn {
+      width: 100%;
+      height: 36px;
+      margin-top: 2px;
+      border: none;
+      border-top: 1px solid var(--divider-soft);
+      padding-top: 8px;
+      background: transparent;
+      color: var(--color-blue);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    /* ================================================================
+       SCREEN 4 · 决策看板与拍板定档
+       ================================================================ */
+    .s4-header {
+      padding: 0 4px;
+    }
+
+    .s4-title-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .s4-title {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      line-height: 1.15;
+    }
+
+    .s4-edit-btn {
+      border: none;
+      background: transparent;
+      color: var(--color-blue);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .s4-members-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .s4-members-count {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .s4-card {
+      margin-top: 12px;
+      padding: 15px 16px 16px;
+    }
+
+    .card-eyebrow {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .s4-time-summary {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .s4-time-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .s4-headline {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      line-height: 1.18;
+      color: var(--text-primary);
+    }
+
+    .best-tag {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: var(--radius-pill);
+      background: var(--color-green-soft);
+      color: var(--color-green-text);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .s4-time-detail {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-green-text);
+      white-space: nowrap;
+    }
+
+    /* 4x3 Numeric Heatmap */
+    .heatmap-wrap {
+      margin-top: 13px;
+      padding-top: 12px;
+      border-top: 1px solid var(--divider-soft);
+    }
+
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: 44px repeat(4, 1fr);
+      gap: 7px;
+      align-items: center;
+    }
+
+    .hm-col {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding-bottom: 1px;
+    }
+
+    .hm-col.is-best {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .hm-row-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .hm-cell {
+      height: 30px;
+      border-radius: var(--radius-heat);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      font-family: var(--font-sans);
+      cursor: pointer;
+    }
+
+    .hm-0 { background: var(--heat-0); color: transparent; }
+    .hm-1 { background: var(--heat-1); color: var(--heat-text-dark); }
+    .hm-2 { background: var(--heat-2); color: var(--heat-text-dark); }
+    .hm-3 { background: var(--heat-3); color: #FFFFFF; }
+    .hm-4 {
+      background: var(--heat-4);
+      color: #FFFFFF;
+      box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px var(--heat-4);
+    }
+
+    /* Card 2: Single-Select Radio Venue List */
+    .radio-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .radio-row {
+      width: 100%;
+      border: 1px solid transparent;
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      font-family: var(--font-sans);
+      cursor: pointer;
+    }
+
+    .radio-row.is-selected {
+      background: var(--bg-selected-row);
+      border-color: rgba(52, 199, 89, 0.22);
+    }
+
+    .radio-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .radio-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid #D1D1D6;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 22px;
+    }
+
+    .radio-row.is-selected .radio-circle {
+      border-color: var(--color-blue);
+      background: var(--color-blue);
+      color: #FFFFFF;
+    }
+
+    .radio-name {
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .radio-row.is-selected .radio-name {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .radio-sub {
+      margin-top: 2px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .pill-green {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      background: var(--color-green-soft);
+      color: var(--color-green-text);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+
+    .pill-red {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      background: var(--color-red-soft);
+      color: var(--color-red-text);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+
+    .alt-meta-gray {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      flex: 0 0 auto;
+    }
+
+    .dock-confirm-hint {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 9px;
+    }
+
+    .dock-nudge-btn {
+      margin-top: 10px;
+      width: 100%;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--color-blue);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* ================================================================
+       SCREEN 5 · 定档通知卡（Apple Invites Canvas 2D 海报）
+       ================================================================ */
+    .s5-wrap {
+      flex: 1 1 auto;
+      padding: 8px 20px 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .poster-card {
+      background: #FFFFFF;
+      border-radius: var(--radius-poster);
+      box-shadow: var(--shadow-poster);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Luminous Apple Invites Soft-Mist Banner (100% Canvas 2D LinearGradient) */
+    .poster-hero {
+      padding: 24px 24px 22px;
+      background: linear-gradient(145deg, #E8F7EE 0%, #EDF4FF 55%, #F8FAFE 100%);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.035);
+    }
+
+    .poster-badge {
+      height: 30px;
+      padding: 0 12px 0 9px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.82);
+      border: 0.5px solid rgba(52, 199, 89, 0.22);
+      color: var(--color-green-text);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .poster-title {
+      margin-top: 16px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      line-height: 1.18;
+      color: var(--text-primary);
+    }
+
+    .poster-body {
+      padding: 22px 24px 22px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .poster-feature-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .poster-feature-row + .poster-feature-row {
+      margin-top: 20px;
+    }
+
+    /* Authentic Apple Calendar Micro-Badge */
+    .cal-badge {
+      width: 54px;
+      height: 58px;
+      border-radius: 14px;
+      background: #FFFFFF;
+      border: 1px solid #E5E5EA;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex: 0 0 54px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    .cal-badge-month {
+      height: 20px;
+      background: var(--color-red);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .cal-badge-day {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1;
+    }
+
+    .loc-badge {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      background: var(--color-blue-soft);
+      color: var(--color-blue);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 54px;
+    }
+
+    .poster-big-value {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: var(--tracking-tight);
+      line-height: 1.18;
+      color: var(--text-primary);
+    }
+
+    .poster-sub-time {
+      margin-top: 3px;
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .poster-sub-green {
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--color-green-text);
+    }
+
+    .poster-divider {
+      height: 1px;
+      background: var(--divider-soft);
+      margin: 22px 0 18px;
+    }
+
+    .poster-attendees-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    /* Frameless Lightweight Attendee Row */
+    .attendee-row-frameless {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .attendee-person {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .attendee-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .attendee-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    /* Ticket Stub Dashed Footer + Usable 6-char Room Code Pill */
+    .poster-stub {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1.5px dashed #E5E5EA;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .poster-brand {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .room-code-pill {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-canvas);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .room-code-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .room-code-val {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--text-primary);
+    }
+
+    .s5-actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    .s5-actions .secondary-btn {
+      flex: 4;
+    }
+
+    .s5-actions .primary-btn {
+      flex: 6;
+    }
+  </style>
+</head>
+<body>
+  <header class="board-header">
+    <div class="board-title">《齐了么》Apple HIG 视觉原型 · v2</div>
+    <div class="board-meta">390 × 844 (1px = 2rpx) · Apple iOS 18 HIG · 零歧义大字极简</div>
+  </header>
+
+  <main class="board-grid">
+    <!-- =================================================================
+         SCREEN 1 · 首页（我的约局）
+         ================================================================= -->
+    <section class="screen-slot" data-screen="1">
+      <div class="slot-label">01 · 首页（我的约局）</div>
+      <div class="phone-frame">
+        <div class="sys-top">
+          <div class="status-bar">
+            <span class="status-time tabular">9:41</span>
+            <div class="status-icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="5" width="3" height="7" rx="1"/><rect x="9" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z" fill="currentColor"/><path d="M4.6 7.5a4.8 4.8 0 0 1 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2 4.8a8.5 8.5 0 0 1 12 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.75" y="0.75" width="21" height="10.5" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/><rect x="2.5" y="2.5" width="17.5" height="7" rx="1.6" fill="currentColor"/><path d="M23 4.2v3.6a1.5 1.5 0 0 0 0-3.6Z" fill="currentColor" fill-opacity="0.4"/></svg>
+            </div>
+          </div>
+          <div class="wx-nav">
+            <div></div>
+            <div class="wx-capsule">
+              <svg width="18" height="6" viewBox="0 0 18 6" fill="#1D1D1F"><circle cx="3" cy="3" r="1.8"/><circle cx="9" cy="3" r="2.4"/><circle cx="15" cy="3" r="1.8"/></svg>
+              <div class="wx-capsule-divider"></div>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.2" stroke="#1D1D1F" stroke-width="1.5"/><circle cx="8" cy="8" r="2.4" fill="#1D1D1F"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="s1-header">
+            <h1 class="s1-brand">齐了么</h1>
+            <button class="join-code-pill" type="button">口令加入</button>
+          </div>
+
+          <div class="s1-section-label">进行中</div>
+
+          <article class="card s1-hero-card">
+            <div class="s1-card-top">
+              <h2 class="s1-card-title">周末 6 人聚餐</h2>
+              <div class="s1-card-right">
+                <span class="progress-pill tabular">5/6人</span>
+                <svg width="8" height="15" viewBox="0 0 9 16" fill="none">
+                  <path d="M1.5 1.8L7.5 8L1.5 14.2" stroke="#C7C7CC" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="s1-avatars-row">
+              <div class="avatar-stack">
+                <span class="avatar avatar--1">林</span>
+                <span class="avatar avatar--2">陈</span>
+                <span class="avatar avatar--3">周</span>
+                <span class="avatar avatar--4">许</span>
+                <span class="avatar avatar--5">唐</span>
+                <span class="avatar avatar--empty">?</span>
+              </div>
+            </div>
+
+            <div class="hairline s1-divider"></div>
+
+            <div class="s1-info-list">
+              <div class="s1-info-row">
+                <div class="s1-info-left">
+                  <div class="s1-icon-box s1-icon-box--green">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="4.5" width="18" height="16.5" rx="3.5"/>
+                      <path d="M8 2.5v4M16 2.5v4M3 9.5h18"/>
+                    </svg>
+                  </div>
+                  <div class="s1-info-value">周六 晚饭</div>
+                </div>
+                <span class="s1-info-hint">最多人有空</span>
+              </div>
+
+              <div class="s1-info-row">
+                <div class="s1-info-left">
+                  <div class="s1-icon-box s1-icon-box--blue">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 21s-6.5-5.3-6.5-11a6.5 6.5 0 1 1 13 0c0 5.7-6.5 11-6.5 11Z"/>
+                      <circle cx="12" cy="10" r="2.3"/>
+                    </svg>
+                  </div>
+                  <div class="s1-info-value">潮汕牛肉火锅</div>
+                </div>
+                <span class="s1-info-hint s1-info-hint--green">没人忌口</span>
+              </div>
+            </div>
+          </article>
+
+          <div class="s1-section-label">约好了</div>
+
+          <article class="card s1-done-card">
+            <div class="s1-done-top">
+              <h3 class="s1-done-title">周五下班小酌</h3>
+              <div class="s1-card-right">
+                <span class="done-pill">约好了</span>
+                <svg width="8" height="14" viewBox="0 0 9 16" fill="none">
+                  <path d="M1.5 1.8L7.5 8L1.5 14.2" stroke="#D1D1D6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <div class="s1-done-bottom">
+              <span class="s1-done-meta tabular">周五 20:00<span class="sep-dot">·</span>精酿酒馆</span>
+              <div class="avatar-stack">
+                <span class="avatar avatar--sm avatar--1">林</span>
+                <span class="avatar avatar--sm avatar--2">陈</span>
+                <span class="avatar avatar--sm avatar--3">周</span>
+                <span class="avatar avatar--sm avatar--4">许</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="bottom-dock bottom-dock--clean">
+          <button class="primary-btn" type="button">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M10 4v12M4 10h12"/>
+            </svg>
+            <span>发起约局</span>
+          </button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         SCREEN 2 · 发起约局
+         ================================================================= -->
+    <section class="screen-slot" data-screen="2">
+      <div class="slot-label">02 · 发起约局</div>
+      <div class="phone-frame">
+        <div class="sys-top">
+          <div class="status-bar">
+            <span class="status-time tabular">9:41</span>
+            <div class="status-icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="5" width="3" height="7" rx="1"/><rect x="9" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z" fill="currentColor"/><path d="M4.6 7.5a4.8 4.8 0 0 1 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2 4.8a8.5 8.5 0 0 1 12 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.75" y="0.75" width="21" height="10.5" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/><rect x="2.5" y="2.5" width="17.5" height="7" rx="1.6" fill="currentColor"/><path d="M23 4.2v3.6a1.5 1.5 0 0 0 0-3.6Z" fill="currentColor" fill-opacity="0.4"/></svg>
+            </div>
+          </div>
+          <div class="wx-nav">
+            <button class="nav-back" type="button" aria-label="返回">
+              <svg width="11" height="20" viewBox="0 0 11 20" fill="none"><path d="M9.5 1.8L1.8 10l7.7 8.2" stroke="#1D1D1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="wx-capsule">
+              <svg width="18" height="6" viewBox="0 0 18 6" fill="#1D1D1F"><circle cx="3" cy="3" r="1.8"/><circle cx="9" cy="3" r="2.4"/><circle cx="15" cy="3" r="1.8"/></svg>
+              <div class="wx-capsule-divider"></div>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.2" stroke="#1D1D1F" stroke-width="1.5"/><circle cx="8" cy="8" r="2.4" fill="#1D1D1F"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="page-title-row">
+            <h1 class="page-title">发起约局</h1>
+          </div>
+
+          <div class="s2-cards">
+            <!-- Group 1: Topic & Dates -->
+            <div class="card s2-card">
+              <div class="s2-topic-box">
+                <div class="s2-topic-inner">
+                  <span class="s2-topic-text">周末 6 人聚餐</span>
+                  <span class="s2-caret"></span>
+                </div>
+                <button class="s2-clear-btn" type="button" aria-label="清空主题">
+                  <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>
+                </button>
+              </div>
+
+              <div class="s2-label-row" style="margin-top: 14px;">
+                <div class="s2-label-group">
+                  <span class="s2-label">选日期</span>
+                  <span class="s2-count-gray tabular">4 天</span>
+                </div>
+                <button class="s2-more-link" type="button">
+                  <span>更多</span>
+                  <svg width="7" height="12" viewBox="0 0 8 14" fill="none"><path d="M1.5 1.5L6.5 7l-5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+
+              <div class="date-pill-row">
+                <button class="date-pill is-active" type="button">
+                  <span class="date-pill-num tabular">12/31</span>
+                  <span class="date-pill-day">周四</span>
+                </button>
+                <button class="date-pill is-active" type="button">
+                  <span class="date-pill-num tabular">1/1</span>
+                  <span class="date-pill-day">周五</span>
+                </button>
+                <button class="date-pill is-active" type="button">
+                  <span class="date-pill-num tabular">1/2</span>
+                  <span class="date-pill-day">周六</span>
+                </button>
+                <button class="date-pill is-active" type="button">
+                  <span class="date-pill-num tabular">1/3</span>
+                  <span class="date-pill-day">周日</span>
+                </button>
+                <button class="date-pill" type="button">
+                  <span class="date-pill-num tabular">1/4</span>
+                  <span class="date-pill-day">周一</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Group 2: Time Granularity & Key Person -->
+            <div class="card s2-card">
+              <div class="segmented" data-segmented>
+                <button class="seg-item is-active" type="button">按饭点</button>
+                <button class="seg-item" type="button">按小时</button>
+              </div>
+
+              <div class="hairline" style="margin: 12px 0;"></div>
+
+              <div class="switch-row">
+                <span class="switch-label">必须到的人</span>
+                <button class="ios-switch is-on" type="button" aria-label="必须到的人开关" data-switch>
+                  <span class="ios-switch-knob"></span>
+                </button>
+              </div>
+
+              <div class="vip-inline-bar">
+                <div class="vip-left">
+                  <span class="vip-avatar">许</span>
+                  <span class="vip-name">老许必须到</span>
+                </div>
+                <button class="vip-edit" type="button">修改</button>
+              </div>
+            </div>
+
+            <!-- Group 3: Candidate Restaurants -->
+            <div class="card s2-card">
+              <div class="s2-label-row" style="margin-bottom: 10px;">
+                <span class="switch-label">想去的店</span>
+                <span class="s2-count-gray tabular">3 家</span>
+              </div>
+
+              <div class="chip-wrap">
+                <span class="place-chip">潮汕牛肉火锅<span class="place-chip-x"><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></span>
+                <span class="place-chip">顺德粤菜<span class="place-chip-x"><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></span>
+                <span class="place-chip">川味老火锅<span class="place-chip-x"><svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></span>
+              </div>
+
+              <div class="venue-input-row">
+                <input class="venue-input-field" type="text" placeholder="输入想吃的店或菜系" aria-label="输入餐厅" />
+                <button class="venue-add-icon-btn" type="button" aria-label="添加餐厅">
+                  <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
+                </button>
+              </div>
+
+              <div class="quick-add-row">
+                <button class="quick-chip" type="button">+ 火锅</button>
+                <button class="quick-chip" type="button">+ 粤菜</button>
+                <button class="quick-chip" type="button">+ 烤肉</button>
+                <button class="quick-chip" type="button">+ 日料</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bottom-dock bottom-dock--clean">
+          <button class="primary-btn" type="button">建好发群</button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         SCREEN 3 · 填档与选址（核心交互页）
+         ================================================================= -->
+    <section class="screen-slot" data-screen="3">
+      <div class="slot-label">03 · 填档与选址</div>
+      <div class="phone-frame">
+        <div class="sys-top">
+          <div class="status-bar">
+            <span class="status-time tabular">9:41</span>
+            <div class="status-icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="5" width="3" height="7" rx="1"/><rect x="9" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z" fill="currentColor"/><path d="M4.6 7.5a4.8 4.8 0 0 1 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2 4.8a8.5 8.5 0 0 1 12 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.75" y="0.75" width="21" height="10.5" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/><rect x="2.5" y="2.5" width="17.5" height="7" rx="1.6" fill="currentColor"/><path d="M23 4.2v3.6a1.5 1.5 0 0 0 0-3.6Z" fill="currentColor" fill-opacity="0.4"/></svg>
+            </div>
+          </div>
+          <div class="wx-nav">
+            <button class="nav-back" type="button" aria-label="返回">
+              <svg width="11" height="20" viewBox="0 0 11 20" fill="none"><path d="M9.5 1.8L1.8 10l7.7 8.2" stroke="#1D1D1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="wx-capsule">
+              <svg width="18" height="6" viewBox="0 0 18 6" fill="#1D1D1F"><circle cx="3" cy="3" r="1.8"/><circle cx="9" cy="3" r="2.4"/><circle cx="15" cy="3" r="1.8"/></svg>
+              <div class="wx-capsule-divider"></div>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.2" stroke="#1D1D1F" stroke-width="1.5"/><circle cx="8" cy="8" r="2.4" fill="#1D1D1F"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="s3-top-row">
+            <h1 class="s3-title">选时间和店</h1>
+            <div class="nick-pill-subtle">
+              <span class="nick-dot">林</span>
+              <span>小林</span>
+            </div>
+          </div>
+
+          <!-- Card A: Time Matrix with Embedded Tri-state Brush -->
+          <div class="card matrix-card">
+            <div class="brush-bar-inline" data-brush-bar>
+              <button class="brush-btn is-active" type="button" data-brush="free">
+                <span class="brush-dot brush-dot--free"></span>
+                <span>有空</span>
+              </button>
+              <button class="brush-btn" type="button" data-brush="maybe">
+                <span class="brush-dot brush-dot--maybe"></span>
+                <span>勉强</span>
+              </button>
+              <button class="brush-btn" type="button" data-brush="busy">
+                <span class="brush-dot brush-dot--busy"></span>
+                <span>没空</span>
+              </button>
+            </div>
+
+            <div class="matrix-grid">
+              <div class="matrix-corner-hint">滑动涂</div>
+              <div class="matrix-col-head"><span class="matrix-weekday">周四</span><span class="matrix-date tabular">12/31</span></div>
+              <div class="matrix-col-head"><span class="matrix-weekday">周五</span><span class="matrix-date tabular">1/1</span></div>
+              <div class="matrix-col-head"><span class="matrix-weekday">周六</span><span class="matrix-date tabular">1/2</span></div>
+              <div class="matrix-col-head"><span class="matrix-weekday">周日</span><span class="matrix-date tabular">1/3</span></div>
+
+              <!-- Row 1: Lunch -->
+              <div class="matrix-row-label">午饭</div>
+              <button class="slot-tile slot-tile--busy" type="button" data-slot></button>
+              <button class="slot-tile slot-tile--free" type="button" data-slot>
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+              </button>
+              <button class="slot-tile slot-tile--free" type="button" data-slot>
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+              </button>
+              <button class="slot-tile slot-tile--maybe" type="button" data-slot>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 11c1.8-2.6 4.2-2.6 6 0s4.2 2.6 6 0"/></svg>
+              </button>
+
+              <!-- Row 2: Afternoon Tea -->
+              <div class="matrix-row-label matrix-row-label--tea">下午茶</div>
+              <button class="slot-tile slot-tile--busy" type="button" data-slot></button>
+              <button class="slot-tile slot-tile--busy" type="button" data-slot></button>
+              <button class="slot-tile slot-tile--free" type="button" data-slot>
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+              </button>
+              <button class="slot-tile slot-tile--free" type="button" data-slot>
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+              </button>
+
+              <!-- Row 3: Dinner -->
+              <div class="matrix-row-label">晚饭</div>
+              <button class="slot-tile slot-tile--maybe" type="button" data-slot>
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 11c1.8-2.6 4.2-2.6 6 0s4.2 2.6 6 0"/></svg>
+              </button>
+              <button class="slot-tile slot-tile--free" type="button" data-slot>
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+              </button>
+              <button class="slot-tile slot-tile--free" type="button" data-slot>
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+              </button>
+              <button class="slot-tile slot-tile--busy" type="button" data-slot></button>
+            </div>
+          </div>
+
+          <!-- Card B: Explicit Unambiguous Venue Voting -->
+          <div class="card venue-card">
+            <div class="venue-card-title">去哪吃</div>
+
+            <div class="venue-item">
+              <div class="venue-main">
+                <span class="venue-name">潮汕牛肉火锅</span>
+                <div class="vote-pills">
+                  <button class="vote-pill vote-pill--want is-active" type="button">想吃</button>
+                  <button class="vote-pill vote-pill--ok" type="button">可以</button>
+                  <button class="vote-pill vote-pill--veto" type="button">不去</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="venue-item">
+              <div class="venue-main">
+                <span class="venue-name">顺德粤菜</span>
+                <div class="vote-pills">
+                  <button class="vote-pill vote-pill--want" type="button">想吃</button>
+                  <button class="vote-pill vote-pill--ok is-active" type="button">可以</button>
+                  <button class="vote-pill vote-pill--veto" type="button">不去</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="venue-item">
+              <div class="venue-main">
+                <span class="venue-name">川味老火锅</span>
+                <div class="vote-pills">
+                  <button class="vote-pill vote-pill--want" type="button">想吃</button>
+                  <button class="vote-pill vote-pill--ok" type="button">可以</button>
+                  <button class="vote-pill vote-pill--veto is-active" type="button">不去</button>
+                </div>
+              </div>
+              <div class="veto-tray">
+                <button class="veto-reason is-active" type="button">不吃辣</button>
+                <button class="veto-reason" type="button">太远</button>
+                <button class="veto-reason" type="button">过敏</button>
+              </div>
+            </div>
+
+            <button class="add-venue-btn" type="button">+ 推荐一家</button>
+          </div>
+        </div>
+
+        <div class="bottom-dock--frosted-fade">
+          <button class="primary-btn" type="button">选好了</button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         SCREEN 4 · 决策看板与拍板定档
+         ================================================================= -->
+    <section class="screen-slot" data-screen="4">
+      <div class="slot-label">04 · 决策看板与拍板定档</div>
+      <div class="phone-frame">
+        <div class="sys-top">
+          <div class="status-bar">
+            <span class="status-time tabular">9:41</span>
+            <div class="status-icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="5" width="3" height="7" rx="1"/><rect x="9" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z" fill="currentColor"/><path d="M4.6 7.5a4.8 4.8 0 0 1 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2 4.8a8.5 8.5 0 0 1 12 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.75" y="0.75" width="21" height="10.5" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/><rect x="2.5" y="2.5" width="17.5" height="7" rx="1.6" fill="currentColor"/><path d="M23 4.2v3.6a1.5 1.5 0 0 0 0-3.6Z" fill="currentColor" fill-opacity="0.4"/></svg>
+            </div>
+          </div>
+          <div class="wx-nav">
+            <button class="nav-back" type="button" aria-label="返回">
+              <svg width="11" height="20" viewBox="0 0 11 20" fill="none"><path d="M9.5 1.8L1.8 10l7.7 8.2" stroke="#1D1D1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="wx-capsule">
+              <svg width="18" height="6" viewBox="0 0 18 6" fill="#1D1D1F"><circle cx="3" cy="3" r="1.8"/><circle cx="9" cy="3" r="2.4"/><circle cx="15" cy="3" r="1.8"/></svg>
+              <div class="wx-capsule-divider"></div>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.2" stroke="#1D1D1F" stroke-width="1.5"/><circle cx="8" cy="8" r="2.4" fill="#1D1D1F"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="screen-body">
+          <div class="s4-header">
+            <div class="s4-title-line">
+              <h1 class="s4-title">周末 6 人聚餐</h1>
+              <button class="s4-edit-btn" type="button">改我的</button>
+            </div>
+            <div class="s4-members-row">
+              <div class="avatar-stack">
+                <span class="avatar avatar--1">林</span>
+                <span class="avatar avatar--2">陈</span>
+                <span class="avatar avatar--3">周</span>
+                <span class="avatar avatar--4">许</span>
+                <span class="avatar avatar--5">唐</span>
+                <span class="avatar avatar--empty">?</span>
+              </div>
+              <span class="s4-members-count tabular">5/6 已填</span>
+            </div>
+          </div>
+
+          <!-- Card 1: Interactive Numeric Heatmap (Zero Competing CTA!) -->
+          <section class="card s4-card">
+            <div class="card-eyebrow">哪天最齐</div>
+            <div class="s4-time-summary">
+              <div class="s4-time-left">
+                <span class="s4-headline">周六 晚饭</span>
+                <span class="best-tag">最齐</span>
+              </div>
+              <span class="s4-time-detail tabular">4人有空<span class="sep-dot">·</span>1人勉强</span>
+            </div>
+
+            <div class="heatmap-wrap">
+              <div class="heatmap-grid">
+                <div></div>
+                <div class="hm-col">周四</div>
+                <div class="hm-col">周五</div>
+                <div class="hm-col is-best">周六</div>
+                <div class="hm-col">周日</div>
+
+                <div class="hm-row-label">午饭</div>
+                <button class="hm-cell hm-0 tabular" type="button" aria-label="周四午饭0人"></button>
+                <button class="hm-cell hm-2 tabular" type="button">3</button>
+                <button class="hm-cell hm-3 tabular" type="button">4</button>
+                <button class="hm-cell hm-1 tabular" type="button">2</button>
+
+                <div class="hm-row-label">下午茶</div>
+                <button class="hm-cell hm-0 tabular" type="button" aria-label="周四下午茶0人"></button>
+                <button class="hm-cell hm-1 tabular" type="button">1</button>
+                <button class="hm-cell hm-2 tabular" type="button">3</button>
+                <button class="hm-cell hm-2 tabular" type="button">3</button>
+
+                <div class="hm-row-label">晚饭</div>
+                <button class="hm-cell hm-1 tabular" type="button">2</button>
+                <button class="hm-cell hm-3 tabular" type="button">4</button>
+                <button class="hm-cell hm-4 tabular" type="button">5</button>
+                <button class="hm-cell hm-1 tabular" type="button">1</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Card 2: Single-Select Radio Venues (Human Copy, Zero Jargon!) -->
+          <section class="card s4-card">
+            <div class="card-eyebrow">大家最想去</div>
+            <div class="radio-list">
+              <button class="radio-row is-selected" type="button">
+                <div class="radio-left">
+                  <span class="radio-circle">
+                    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+                  </span>
+                  <div>
+                    <div class="radio-name">潮汕牛肉火锅</div>
+                    <div class="radio-sub tabular">3人想吃</div>
+                  </div>
+                </div>
+                <span class="pill-green">没人忌口</span>
+              </button>
+
+              <button class="radio-row" type="button">
+                <div class="radio-left">
+                  <span class="radio-circle"></span>
+                  <div class="radio-name">顺德粤菜</div>
+                </div>
+                <span class="alt-meta-gray tabular">4人可去</span>
+              </button>
+
+              <button class="radio-row" type="button">
+                <div class="radio-left">
+                  <span class="radio-circle"></span>
+                  <div class="radio-name">川味老火锅</div>
+                </div>
+                <span class="pill-red tabular">2人不吃辣</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <div class="bottom-dock">
+          <div class="dock-confirm-hint">已选：周六 晚饭<span class="sep-dot">·</span>潮汕牛肉火锅</div>
+          <button class="primary-btn" type="button">就这么定了</button>
+          <button class="dock-nudge-btn" type="button">发群里催一下</button>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         SCREEN 5 · 定档通知卡（Apple Invites Canvas 2D 海报参考）
+         ================================================================= -->
+    <section class="screen-slot" data-screen="5">
+      <div class="slot-label">05 · 定档通知卡（Canvas 2D）</div>
+      <div class="phone-frame">
+        <div class="sys-top">
+          <div class="status-bar">
+            <span class="status-time tabular">9:41</span>
+            <div class="status-icons">
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="5" width="3" height="7" rx="1"/><rect x="9" y="2.5" width="3" height="9.5" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z" fill="currentColor"/><path d="M4.6 7.5a4.8 4.8 0 0 1 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2 4.8a8.5 8.5 0 0 1 12 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.75" y="0.75" width="21" height="10.5" rx="3" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2"/><rect x="2.5" y="2.5" width="17.5" height="7" rx="1.6" fill="currentColor"/><path d="M23 4.2v3.6a1.5 1.5 0 0 0 0-3.6Z" fill="currentColor" fill-opacity="0.4"/></svg>
+            </div>
+          </div>
+          <div class="wx-nav">
+            <button class="nav-back" type="button" aria-label="返回">
+              <svg width="11" height="20" viewBox="0 0 11 20" fill="none"><path d="M9.5 1.8L1.8 10l7.7 8.2" stroke="#1D1D1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="nav-center-title">约饭邀请</div>
+            <div class="wx-capsule">
+              <svg width="18" height="6" viewBox="0 0 18 6" fill="#1D1D1F"><circle cx="3" cy="3" r="1.8"/><circle cx="9" cy="3" r="2.4"/><circle cx="15" cy="3" r="1.8"/></svg>
+              <div class="wx-capsule-divider"></div>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.2" stroke="#1D1D1F" stroke-width="1.5"/><circle cx="8" cy="8" r="2.4" fill="#1D1D1F"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="s5-wrap">
+          <article class="poster-card">
+            <!-- Top 1/3 Luminous Apple Invites Mist Header -->
+            <div class="poster-hero">
+              <div class="poster-badge">
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>
+                <span>约好了</span>
+              </div>
+              <h1 class="poster-title">周末 6 人聚餐</h1>
+            </div>
+
+            <!-- Pure Visual Invitation Body (Zero Form Labels!) -->
+            <div class="poster-body">
+              <div class="poster-feature-row">
+                <div class="cal-badge" aria-label="1月2日">
+                  <div class="cal-badge-month">1月</div>
+                  <div class="cal-badge-day tabular">2</div>
+                </div>
+                <div>
+                  <div class="poster-big-value">周六 晚饭</div>
+                  <div class="poster-sub-time tabular">18:30 见</div>
+                </div>
+              </div>
+
+              <div class="poster-feature-row">
+                <div class="loc-badge">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 21s-6.5-5.3-6.5-11a6.5 6.5 0 1 1 13 0c0 5.7-6.5 11-6.5 11Z"/>
+                    <circle cx="12" cy="10" r="2.3"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="poster-big-value">潮汕牛肉火锅</div>
+                  <div class="poster-sub-green">没人忌口</div>
+                </div>
+              </div>
+
+              <div class="poster-divider"></div>
+
+              <div>
+                <div class="poster-attendees-title tabular">一起去<span class="sep-dot">·</span>6人</div>
+                <div class="attendee-row-frameless">
+                  <div class="attendee-person">
+                    <span class="attendee-circle avatar--1">林</span>
+                    <span class="attendee-name">小林</span>
+                  </div>
+                  <div class="attendee-person">
+                    <span class="attendee-circle avatar--2">陈</span>
+                    <span class="attendee-name">阿陈</span>
+                  </div>
+                  <div class="attendee-person">
+                    <span class="attendee-circle avatar--3">周</span>
+                    <span class="attendee-name">周周</span>
+                  </div>
+                  <div class="attendee-person">
+                    <span class="attendee-circle avatar--4">许</span>
+                    <span class="attendee-name">老许</span>
+                  </div>
+                  <div class="attendee-person">
+                    <span class="attendee-circle avatar--5">唐</span>
+                    <span class="attendee-name">唐唐</span>
+                  </div>
+                  <div class="attendee-person">
+                    <span class="attendee-circle avatar--6">方</span>
+                    <span class="attendee-name">小方</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Real Usable Room Code Ticket Stub (Pure Client Canvas 2D) -->
+              <div class="poster-stub">
+                <span class="poster-brand">齐了么</span>
+                <div class="room-code-pill">
+                  <span class="room-code-label">口令</span>
+                  <span class="room-code-val tabular">K8M2P6</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="bottom-dock bottom-dock--clean">
+          <div class="s5-actions">
+            <button class="secondary-btn" type="button">记到日历</button>
+            <button class="primary-btn" type="button">存图发群</button>
+          </div>
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Interactive preview bindings
+    document.querySelectorAll('.date-pill').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        btn.classList.toggle('is-active');
+      });
+    });
+
+    document.querySelectorAll('[data-segmented]').forEach(function (group) {
+      group.querySelectorAll('.seg-item').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          group.querySelectorAll('.seg-item').forEach(function (b) { b.classList.remove('is-active'); });
+          btn.classList.add('is-active');
+        });
+      });
+    });
+
+    document.querySelectorAll('[data-switch]').forEach(function (sw) {
+      sw.addEventListener('click', function () {
+        sw.classList.toggle('is-on');
+      });
+    });
+
+    var currentBrush = 'free';
+    var brushBar = document.querySelector('[data-brush-bar]');
+    if (brushBar) {
+      brushBar.querySelectorAll('.brush-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          brushBar.querySelectorAll('.brush-btn').forEach(function (b) { b.classList.remove('is-active'); });
+          btn.classList.add('is-active');
+          currentBrush = btn.getAttribute('data-brush');
+        });
+      });
+    }
+
+    var svgFree = '<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.6 3.6L15.5 6.5"/></svg>';
+    var svgMaybe = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 11c1.8-2.6 4.2-2.6 6 0s4.2 2.6 6 0"/></svg>';
+    document.querySelectorAll('[data-slot]').forEach(function (tile) {
+      tile.addEventListener('click', function () {
+        tile.className = 'slot-tile slot-tile--' + currentBrush;
+        tile.innerHTML = currentBrush === 'free' ? svgFree : (currentBrush === 'maybe' ? svgMaybe : '');
+      });
+    });
+
+    document.querySelectorAll('.veto-reason').forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        pill.parentElement.querySelectorAll('.veto-reason').forEach(function (p) { p.classList.remove('is-active'); });
+        pill.classList.add('is-active');
+      });
+    });
+  </script>
+</body>
+</html>

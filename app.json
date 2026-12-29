@@ -1,0 +1,23 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/create/create",
+    "pages/fill/fill",
+    "pages/room/room",
+    "pages/invite/invite"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundTextStyle": "dark",
+    "backgroundColor": "#F5F5F7",
+    "backgroundColorTop": "#F5F5F7",
+    "backgroundColorBottom": "#F5F5F7",
+    "navigationBarBackgroundColor": "#F5F5F7",
+    "navigationBarTitleText": "齐了么",
+    "navigationBarTextStyle": "black"
+  },
+  "componentFramework": "glass-easel",
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,7 @@
+{
+  "backgroundColor": "#F5F5F7",
+  "usingComponents": {
+    "place-picker": "/components/place-picker/place-picker",
+    "profile-sheet": "/components/profile-sheet/profile-sheet"
+  }
+}

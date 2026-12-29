@@ -1,0 +1,8 @@
+{
+  "enablePullDownRefresh": true,
+  "backgroundColor": "#F5F5F7",
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "profile-sheet": "/components/profile-sheet/profile-sheet"
+  }
+}

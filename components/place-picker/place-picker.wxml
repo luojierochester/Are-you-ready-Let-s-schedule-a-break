@@ -1,0 +1,229 @@
+<view wx:if="{{visible}}" class="pp-mask" catchtap="onMaskTap" catchtouchmove="noop">
+  <!-- Apple Maps Stacked Sheet Subtle Peek -->
+  <view class="pp-under-peek" catchtap="noop"></view>
+
+  <!-- Main Apple Maps / Spotlight Bottom Sheet -->
+  <view class="pp-sheet" catchtap="noop">
+    <view class="pp-grabber"></view>
+
+    <!-- Header -->
+    <view class="pp-header">
+      <text class="pp-title">{{showCityPanel ? '切换城市' : '选地点'}}</text>
+      <view
+        class="pp-close-btn"
+        hover-class="pp-tap-opacity"
+        hover-stay-time="80"
+        catchtap="onCloseTap"
+        aria-label="关闭"
+      >
+        <view class="pp-ico pp-ico-close"></view>
+      </view>
+    </view>
+
+    <!-- Search Input + Independent City Pill (Same Height Row) -->
+    <view class="pp-search-row">
+      <view class="pp-search-box">
+        <view class="pp-ico pp-ico-search"></view>
+        <input
+          class="pp-search-input"
+          type="text"
+          value="{{keyword}}"
+          focus="{{inputFocus}}"
+          placeholder="搜商圈、餐馆或地点"
+          placeholder-class="pp-input-placeholder"
+          confirm-type="search"
+          maxlength="30"
+          bindinput="onKeywordInput"
+          bindblur="onSearchBlur"
+          bindconfirm="onKeywordConfirm"
+        />
+        <view
+          wx:if="{{keyword}}"
+          class="pp-clear-hit"
+          hover-class="pp-tap-opacity"
+          hover-stay-time="80"
+          catchtap="onClearKeyword"
+          aria-label="清空搜索"
+        >
+          <view class="pp-clear-btn">
+            <view class="pp-ico pp-ico-clear"></view>
+          </view>
+        </view>
+      </view>
+
+      <view
+        class="pp-city-btn {{showCityPanel ? 'pp-city-btn--active' : ''}}"
+        hover-class="pp-tap-opacity"
+        hover-stay-time="80"
+        catchtap="onToggleCityPanel"
+      >
+        <text class="pp-city-label">{{city}}</text>
+        <view class="pp-ico pp-ico-caret {{showCityPanel ? 'pp-ico-caret--up' : ''}}"></view>
+      </view>
+    </view>
+
+    <!-- Inline City Selector View -->
+    <block wx:if="{{showCityPanel}}">
+      <scroll-view
+        class="pp-list-scroll"
+        scroll-y="{{true}}"
+        enhanced="{{true}}"
+        show-scrollbar="{{false}}"
+      >
+        <view class="pp-city-panel" style="padding-bottom: {{singleBottomSpace}}px;">
+          <view class="pp-city-section-label">常用城市</view>
+          <view class="pp-city-grid">
+            <view
+              wx:for="{{popularCities}}"
+              wx:key="*this"
+              class="pp-city-pill {{city === item ? 'pp-city-pill--active' : ''}}"
+              hover-class="pp-tap-opacity"
+              hover-stay-time="80"
+              data-city="{{item}}"
+              bindtap="onSelectCity"
+            >
+              <text>{{item}}</text>
+            </view>
+          </view>
+
+          <view class="pp-city-custom-wrap">
+            <view class="pp-city-section-label">其他城市</view>
+            <view class="pp-city-custom-row">
+              <input
+                class="pp-city-custom-input"
+                type="text"
+                value="{{customCityInput}}"
+                placeholder="输入城市或县名，如大理"
+                placeholder-class="pp-input-placeholder"
+                maxlength="12"
+                confirm-type="done"
+                bindinput="onCustomCityInput"
+                bindconfirm="onConfirmCustomCity"
+              />
+              <button
+                class="pp-city-confirm-btn {{customCityInput ? '' : 'pp-city-confirm-btn--disabled'}}"
+                hover-class="pp-tap-opacity"
+                hover-stay-time="80"
+                bindtap="onConfirmCustomCity"
+              >确定</button>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </block>
+
+    <!-- Search Results View -->
+    <block wx:else>
+      <!-- Single-Row 4 Category Pills -->
+      <view class="pp-filter-row">
+        <view
+          wx:for="{{categoryTabs}}"
+          wx:key="key"
+          class="pp-filter-pill {{activeCategory === item.key ? 'pp-filter-pill--active' : ''}}"
+          hover-class="pp-tap-opacity"
+          hover-stay-time="80"
+          data-key="{{item.key}}"
+          bindtap="onSelectCategory"
+        >
+          <text>{{item.label}}</text>
+        </view>
+      </view>
+
+      <!-- Scrollable POI List & States -->
+      <scroll-view
+        class="pp-list-scroll"
+        scroll-y="{{true}}"
+        enhanced="{{true}}"
+        show-scrollbar="{{false}}"
+      >
+        <view
+          class="pp-list-inner"
+          style="padding-bottom: {{mode === 'single' ? singleBottomSpace : 20}}px;"
+        >
+          <!-- Empty Input Guidance (Zero Fake Data) -->
+          <view wx:if="{{!trimmedKeyword}}" class="pp-state-box">
+            <view class="pp-state-icon">
+              <view class="pp-ico pp-ico-search-lg"></view>
+            </view>
+            <text class="pp-state-title">搜商圈、餐馆或地点</text>
+            <text class="pp-state-sub">在 {{city}} 范围内查找想去的地方</text>
+          </view>
+
+          <!-- Loading State (First Fetch) -->
+          <view wx:elif="{{loading && results.length === 0}}" class="pp-state-box pp-state-box--compact">
+            <text class="pp-state-sub">正在找地点…</text>
+          </view>
+
+          <!-- Network / Service Error Hint (Still Keeps Fallback Row Below) -->
+          <view wx:elif="{{errorMsg}}" class="pp-error-hint">
+            <text>{{errorMsg}}</text>
+          </view>
+
+          <!-- Real Amap POI List -->
+          <view wx:if="{{trimmedKeyword && results.length > 0}}" class="pp-poi-list {{loading ? 'pp-poi-list--loading' : ''}}">
+            <view
+              wx:for="{{results}}"
+              wx:key="id"
+              class="pp-item {{index > 0 ? 'pp-item--divider' : ''}}"
+              hover-class="pp-item-hover"
+              hover-stay-time="80"
+              data-index="{{index}}"
+              bindtap="onTogglePoi"
+            >
+              <view class="pp-poi-icon pp-poi-icon--{{item.iconType}}">
+                <view class="pp-ico pp-ico-cat-{{item.iconType}}"></view>
+              </view>
+
+              <view class="pp-poi-info">
+                <view class="pp-poi-name">{{item.name}}</view>
+                <view wx:if="{{item.subAddress}}" class="pp-poi-addr">{{item.subAddress}}</view>
+              </view>
+
+              <view class="pp-action-btn {{item.isSelected ? 'pp-action-btn--added' : 'pp-action-btn--add'}}">
+                <view class="pp-ico {{item.isSelected ? 'pp-ico-check' : 'pp-ico-plus'}}"></view>
+              </view>
+            </view>
+          </view>
+
+          <!-- No Result Hint -->
+          <view
+            wx:if="{{trimmedKeyword && !loading && !errorMsg && hasSearched && results.length === 0}}"
+            class="pp-error-hint"
+          >
+            <text>没找到相关地点，可以直接添加输入的名字</text>
+          </view>
+
+          <!-- Direct Custom Fallback Row (Pure Centered Action, Zero Right Chevron!) -->
+          <view
+            wx:if="{{showFallbackRow}}"
+            class="pp-fallback-wrap {{results.length > 0 ? 'pp-fallback-wrap--bordered' : ''}}"
+          >
+            <view
+              class="pp-fallback-row"
+              hover-class="pp-fallback-hover"
+              hover-stay-time="80"
+              bindtap="onAddCustomSpot"
+            >
+              <view class="pp-ico pp-ico-plus"></view>
+              <text class="pp-fallback-text">直接添加「{{fallbackDisplayName}}」</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+
+      <!-- Multi-Select Bottom Primary Dock (Pure Flat #007AFF, Zero Blue Glow) -->
+      <view
+        wx:if="{{mode === 'multi'}}"
+        class="pp-dock"
+        style="padding-bottom: {{dockPadBottom}}px;"
+      >
+        <button
+          class="pp-confirm-btn tabular"
+          hover-class="pp-btn-hover"
+          hover-stay-time="80"
+          bindtap="onConfirmMulti"
+        >{{draftCount > 0 ? ('选好了 (' + draftCount + ')') : '选好了'}}</button>
+      </view>
+    </block>
+  </view>
+</view>

@@ -1,0 +1,17 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# WeChat DevTools private local config
+project.private.config.json
+
+# Node & Logs
+node_modules/
+*.log
+npm-debug.log*
+
+# Private Upload Keys (NEVER commit)
+*.key
+private.*.key

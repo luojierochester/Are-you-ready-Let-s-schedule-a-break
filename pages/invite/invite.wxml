@@ -1,0 +1,92 @@
+<view class="page-shell">
+  <!-- 自定义居中标题导航栏 -->
+  <view class="custom-nav" style="height: {{navTotalHeight}}px;">
+    <view class="custom-nav-inner" style="padding-top: {{capsuleTop}}px; height: {{capsuleTop + capsuleHeight}}px;">
+      <view class="nav-back-btn" bindtap="onBack">
+        <view class="ico ico-back-dark"></view>
+      </view>
+      <text class="nav-center-title">聚会邀请</text>
+      <view class="nav-right-spacer"></view>
+    </view>
+  </view>
+
+  <view class="s7-wrap" style="padding-top: {{navTotalHeight + 12}}px; padding-bottom: {{safeBottom + 108}}px;">
+    <view wx:if="{{loaded}}" class="poster-card">
+      <!-- 顶部柔薄荷冰蓝渐变头图 -->
+      <view class="poster-hero">
+        <view class="poster-badge">
+          <view class="ico ico-check-green"></view>
+          <text>约好了</text>
+        </view>
+        <text class="poster-title">{{title}}</text>
+      </view>
+
+      <!-- 纯净视觉邀请正文 -->
+      <view class="poster-body">
+        <view class="poster-feature-row">
+          <view class="cal-badge">
+            <view class="cal-badge-month">{{monthText}}</view>
+            <view class="cal-badge-day tabular">{{dayText}}</view>
+          </view>
+          <view class="poster-feature-text">
+            <text class="poster-big-value">{{timeTitle}}</text>
+            <text wx:if="{{timeSub}}" class="poster-sub-time tabular">{{timeSub}}</text>
+          </view>
+        </view>
+
+        <view
+          wx:if="{{spotName}}"
+          class="poster-feature-row poster-feature-row--second {{hasSpotLocation ? 'poster-feature-row--navigable' : ''}}"
+          bindtap="onOpenSpotLocation"
+        >
+          <view class="loc-badge">
+            <view class="ico ico-pin-blue-lg"></view>
+          </view>
+          <view class="poster-feature-text">
+            <text class="poster-big-value">{{spotName}}</text>
+            <text
+              wx:if="{{spotSecondLine}}"
+              class="{{spotSecondIsGreen ? 'poster-sub-green' : 'poster-sub-addr'}}"
+            >{{spotSecondLine}}</text>
+          </view>
+          <view wx:if="{{hasSpotLocation}}" class="poster-nav-link">
+            <text>导航</text>
+            <view class="ico ico-chevron-blue poster-nav-chevron"></view>
+          </view>
+        </view>
+
+        <view class="poster-divider"></view>
+
+        <view class="poster-attendees">
+          <text class="poster-attendees-title tabular">一起去<text class="sep-dot">·</text>{{attendeeCount}}人</text>
+          <view class="attendee-row-frameless" style="grid-template-columns: repeat({{attendeeCols}}, 1fr);">
+            <view wx:for="{{attendeeSlots}}" wx:key="key" class="attendee-person">
+              <view class="attendee-circle {{item.cls}}">{{item.char}}</view>
+              <text class="attendee-name {{item.isOverflow ? 'attendee-name--muted' : ''}}">{{item.displayName}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 虚线票根底栏：左 齐了么，右真实 6 位口令（点一下即复制） -->
+        <view class="poster-stub">
+          <text class="poster-brand">齐了么</text>
+          <view wx:if="{{roomCode}}" class="room-code-pill" bindtap="onCopyRoomCode">
+            <text class="room-code-label">口令</text>
+            <text class="room-code-val tabular">{{roomCode}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 隐藏离屏 Canvas 2D（严禁 display: none，保持 DOM 挂载） -->
+  <canvas type="2d" id="invitePosterCanvas" class="offscreen-canvas"></canvas>
+
+  <!-- 底部 4:6 双按钮：记到日历 + 存图发群 -->
+  <view class="bottom-dock--clean" style="padding-bottom: {{safeBottom + 16}}px;">
+    <view class="s7-actions">
+      <button class="secondary-btn s7-cal-btn" bindtap="onAddToCalendar">记到日历</button>
+      <button class="primary-btn s7-save-btn {{generating ? 'primary-btn--disabled' : ''}}" bindtap="onSaveAndSharePoster">存图发群</button>
+    </view>
+  </view>
+</view>

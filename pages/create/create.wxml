@@ -1,0 +1,201 @@
+<view class="page-shell">
+  <!-- 自定义顶部返回导航 -->
+  <view class="custom-nav" style="height: {{navTotalHeight}}px;">
+    <view class="custom-nav-inner" style="padding-top: {{capsuleTop}}px; height: {{capsuleTop + capsuleHeight}}px;">
+      <view class="nav-back-btn" bindtap="onBack">
+        <view class="ico ico-back-dark"></view>
+      </view>
+    </view>
+  </view>
+
+  <view class="page-content" style="padding-top: {{navTotalHeight + 2}}px; padding-bottom: {{safeBottom + 116}}px;">
+    <view class="page-title-row">
+      <text class="page-title">{{isEditMode ? '修改约局' : '发起约局'}}</text>
+    </view>
+
+    <view class="s2-cards">
+      <!-- Card 1：主题 + 选日期 + 时间粒度 -->
+      <view class="card s2-card">
+        <view class="s2-topic-box">
+          <input
+            class="s2-topic-input"
+            value="{{title}}"
+            placeholder="聚会叫什么，比如周末小聚"
+            placeholder-class="s2-topic-placeholder"
+            maxlength="24"
+            confirm-type="done"
+            bindinput="onTitleInput"
+          />
+          <view wx:if="{{title}}" class="s2-clear-btn" bindtap="onClearTitle">
+            <view class="ico ico-x-white"></view>
+          </view>
+        </view>
+
+        <view class="s2-label-row s2-label-row--dates">
+          <view class="s2-label-group">
+            <text class="s2-label">选日期</text>
+            <text class="s2-count-gray tabular">{{selectedDateCount}}天</text>
+          </view>
+          <view wx:if="{{allDates.length > 5}}" class="s2-more-link" bindtap="onToggleMoreDays">
+            <text>{{showAllDays ? '收起' : '更多'}}</text>
+            <view class="ico ico-chevron-blue {{showAllDays ? 's2-chevron--expanded' : ''}}"></view>
+          </view>
+        </view>
+
+        <view class="date-pill-row {{showAllDays ? 'date-pill-row--expanded' : ''}}">
+          <view
+            wx:for="{{visibleDates}}"
+            wx:key="key"
+            class="date-pill {{item.selected ? 'is-active' : ''}}"
+            bindtap="onToggleDate"
+            data-key="{{item.key}}"
+          >
+            <text class="date-pill-num tabular">{{item.mdShort}}</text>
+            <text class="date-pill-day">{{item.weekday}}</text>
+          </view>
+        </view>
+
+        <!-- 紧跟日期下方的 Apple 分段控件 -->
+        <view class="segmented s2-card-seg">
+          <view
+            class="seg-item {{mode === 'meal' ? 'is-active' : ''}}"
+            bindtap="onSelectMode"
+            data-mode="meal"
+          >按时段</view>
+          <view
+            class="seg-item {{mode === 'hour' ? 'is-active' : ''}}"
+            bindtap="onSelectMode"
+            data-mode="hour"
+          >按小时</view>
+        </view>
+
+        <!-- 按小时模式下平滑出现连续时长选择行 -->
+        <view wx:if="{{mode === 'hour'}}" class="duration-row">
+          <text class="duration-label">聚会时长</text>
+          <view class="duration-pills">
+            <view
+              wx:for="{{durationOptions}}"
+              wx:key="value"
+              class="duration-pill {{durationSlots === item.value ? 'is-active' : ''}}"
+              bindtap="onSelectDuration"
+              data-val="{{item.value}}"
+            >{{item.label}}</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- Card 2：纯「必须到的人」多人模式 -->
+      <view class="card s2-card">
+        <view class="switch-row">
+          <text class="switch-label">必须到的人</text>
+          <view class="ios-switch {{vipEnabled ? 'is-on' : ''}}" bindtap="onToggleVip">
+            <view class="ios-switch-knob"></view>
+          </view>
+        </view>
+
+        <block wx:if="{{vipEnabled}}">
+          <view wx:if="{{vipList.length > 0}}" class="vip-chips-row">
+            <view
+              wx:for="{{vipList}}"
+              wx:key="name"
+              class="vip-token"
+            >
+              <view class="vip-token-dot {{item.cls}}">{{item.char}}</view>
+              <text class="vip-token-name">{{item.name}}</text>
+              <view
+                class="vip-token-x"
+                bindtap="onRemoveVip"
+                data-index="{{index}}"
+              >
+                <view class="ico ico-x-gray"></view>
+              </view>
+            </view>
+          </view>
+
+          <view class="inline-add-row">
+            <input
+              class="inline-input"
+              value="{{vipInput}}"
+              placeholder="输入名字"
+              placeholder-class="s2-input-placeholder"
+              maxlength="12"
+              confirm-type="done"
+              bindinput="onVipInput"
+              bindconfirm="onAddVip"
+            />
+            <view class="add-square-btn" bindtap="onAddVip">
+              <view class="ico ico-plus-blue"></view>
+            </view>
+          </view>
+        </block>
+      </view>
+
+      <!-- Card 3：「去哪聚」+ Apple Maps 高德搜索入口 -->
+      <view class="card s2-card">
+        <view class="s2-label-row s2-label-row--spots">
+          <text class="switch-label">去哪聚</text>
+          <text wx:if="{{spots.length > 0}}" class="s2-count-gray tabular">{{spots.length}}个</text>
+        </view>
+
+        <view wx:if="{{spots.length > 0}}" class="chip-wrap">
+          <view
+            wx:for="{{spots}}"
+            wx:key="id"
+            class="place-chip"
+          >
+            <text class="place-chip-text">{{item.name}}</text>
+            <view class="place-chip-x" catchtap="onRemoveSpot" data-id="{{item.id}}">
+              <view class="ico ico-x-blue"></view>
+            </view>
+          </view>
+        </view>
+
+        <view
+          class="maps-search-trigger {{spots.length > 0 ? 'maps-search-trigger--spaced' : ''}}"
+          bindtap="openPlacePicker"
+        >
+          <view class="maps-trigger-left">
+            <view class="ico ico-search-gray"></view>
+            <text class="maps-trigger-placeholder">搜商圈、餐馆或地点</text>
+          </view>
+          <view class="maps-city-tag">
+            <text class="maps-city-text">{{currentCity}}</text>
+            <view class="ico ico-caret-down"></view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部固定纯平主按钮 -->
+  <view class="bottom-dock--clean" style="padding-bottom: {{safeBottom + 16}}px;">
+    <button
+      class="primary-btn {{(submitting || loadingEdit) ? 'primary-btn--disabled' : ''}}"
+      bindtap="onSubmitCreate"
+    >{{isEditMode ? '保存修改' : '建好发群'}}</button>
+  </view>
+
+  <!-- 高德地点多选面板 -->
+  <place-picker
+    visible="{{showPlacePicker}}"
+    mode="multi"
+    selectedSpots="{{spots}}"
+    maxSelect="{{maxSpots}}"
+    safeBottom="{{safeBottom}}"
+    bind:confirm="onPlacePickerConfirm"
+    bind:citychange="onPlacePickerCityChange"
+    bind:close="onClosePlacePicker"
+  />
+
+  <!-- 首次发起名字温和引导弹层 -->
+  <profile-sheet
+    visible="{{showProfileSheet}}"
+    nickname="{{profileNickname}}"
+    avatarColor="{{profileAvatarColor}}"
+    allowClose="{{true}}"
+    hintTitle="我的名字"
+    safeBottom="{{safeBottom}}"
+    bind:save="onProfileSaved"
+    bind:close="onCloseProfileSheet"
+  />
+</view>

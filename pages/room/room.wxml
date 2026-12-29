@@ -1,0 +1,185 @@
+<view class="page-shell">
+  <!-- 自定义顶部返回导航 -->
+  <view class="custom-nav" style="height: {{navTotalHeight}}px;">
+    <view class="custom-nav-inner" style="padding-top: {{capsuleTop}}px; height: {{capsuleTop + capsuleHeight}}px;">
+      <view class="nav-back-btn" bindtap="onBack">
+        <view class="ico ico-back-dark"></view>
+      </view>
+    </view>
+  </view>
+
+  <view class="page-content" style="padding-top: {{navTotalHeight + 2}}px; padding-bottom: {{safeBottom + 196}}px;">
+    <!-- 顶部标题 + 改我的 + 更多圆钮 + 成员头像条 -->
+    <view class="s6-header">
+      <view class="s6-title-line">
+        <text class="s6-title">{{title}}</text>
+        <view class="s6-header-actions">
+          <text wx:if="{{status === 'open'}}" class="s6-edit-btn" bindtap="onTapEditMine">{{hasMyResponse ? '改我的' : '我来填'}}</text>
+          <view class="more-circle-btn" bindtap="onOpenRoomTools">
+            <view class="ico ico-dots-dark"></view>
+          </view>
+        </view>
+      </view>
+
+      <view class="s6-members-row">
+        <view class="avatar-stack">
+          <view
+            wx:for="{{avatars}}"
+            wx:key="key"
+            class="avatar {{item.cls}}"
+          >{{item.char}}</view>
+        </view>
+        <text class="s6-members-count tabular">{{filledSummary}}</text>
+      </view>
+
+      <!-- 必到人未填温和人话提醒 -->
+      <view wx:if="{{pendingVipText}}" class="s6-gentle-note">
+        <text>{{pendingVipText}}</text>
+      </view>
+    </view>
+
+    <!-- 卡片 1：哪天最齐（5 级苹果绿数字热力图） -->
+    <view class="card s6-card">
+      <view class="card-eyebrow">哪天最齐</view>
+
+      <view class="s6-time-summary">
+        <view class="s6-time-left">
+          <text class="s6-headline">{{selectedTimeTitle}}</text>
+          <view wx:if="{{selectedTimeBadge}}" class="best-tag {{selectedIsBest ? '' : 'best-tag--alt'}}">{{selectedTimeBadge}}</view>
+        </view>
+        <text class="s6-time-detail tabular">{{selectedTimeDetail}}</text>
+      </view>
+
+      <view wx:if="{{scheduleFallbackNote}}" class="s6-warn-note">{{scheduleFallbackNote}}</view>
+
+      <!-- 按小时模式提供前 3 个推荐快速切换 -->
+      <view wx:if="{{topWindowChips.length > 1 && mode === 'hour'}}" class="top-window-chips">
+        <view
+          wx:for="{{topWindowChips}}"
+          wx:key="id"
+          class="top-win-chip {{selectedWindowId === item.id ? 'is-active' : ''}}"
+          bindtap="onSelectTopWindow"
+          data-id="{{item.id}}"
+        >{{item.label}}</view>
+      </view>
+
+      <view class="heatmap-wrap">
+        <scroll-view
+          scroll-x="{{heatmapCols.length > 5}}"
+          class="hm-scroll"
+          enhanced="{{true}}"
+          show-scrollbar="{{false}}"
+        >
+          <view
+            class="heatmap-grid"
+            style="grid-template-columns: {{hmLabelWidth}} repeat({{heatmapCols.length}}, minmax(84rpx, 1fr));"
+          >
+            <view></view>
+            <view
+              wx:for="{{heatmapCols}}"
+              wx:key="key"
+              class="hm-col {{item.isSelectedCol ? 'is-best' : ''}}"
+            >{{item.weekday}}</view>
+
+            <block wx:for="{{heatmapRows}}" wx:for-item="row" wx:key="slotKey">
+              <view class="hm-row-label">{{row.label}}</view>
+              <view
+                wx:for="{{row.cells}}"
+                wx:for-item="cell"
+                wx:key="flatIndex"
+                class="hm-cell tabular hm-{{cell.level}} {{cell.isSelected ? 'hm-cell--selected' : ''}}"
+                bindtap="onTapHeatmapCell"
+                data-day="{{cell.dayIndex}}"
+                data-slot="{{cell.slotIndex}}"
+                data-flat="{{cell.flatIndex}}"
+              >{{cell.displayCount}}</view>
+            </block>
+          </view>
+        </scroll-view>
+
+        <!-- 点击格子后平滑展开单行人员明细 -->
+        <view wx:if="{{showCellDetail && (detailFreeText || detailMaybeText)}}" class="hm-detail-bar">
+          <text wx:if="{{detailFreeText}}" class="hm-detail-free">有空：{{detailFreeText}}</text>
+          <text wx:if="{{detailMaybeText}}" class="hm-detail-maybe">勉强：{{detailMaybeText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 卡片 2：大家最想去（v4 极浅 iOS 蓝选中底 + 蓝勾 + 大致位置 + 没人反对） -->
+    <view wx:if="{{rankedSpots.length > 0}}" class="card s6-card">
+      <view class="card-eyebrow">大家最想去</view>
+      <view wx:if="{{allVetoedNote}}" class="s6-warn-note s6-warn-note--spot">{{allVetoedNote}}</view>
+
+      <view class="radio-list">
+        <view
+          wx:for="{{rankedSpots}}"
+          wx:key="id"
+          class="radio-row {{selectedSpotId === item.id ? 'is-selected' : ''}}"
+          bindtap="onSelectSpot"
+          data-id="{{item.id}}"
+        >
+          <view class="radio-left">
+            <view class="radio-circle">
+              <view wx:if="{{selectedSpotId === item.id}}" class="ico ico-check-white-sm"></view>
+            </view>
+            <view class="radio-text-col">
+              <text class="radio-name">{{item.name}}</text>
+              <text wx:if="{{item.subAddress}}" class="radio-addr">{{item.subAddress}}</text>
+            </view>
+          </view>
+
+          <view wx:if="{{item.badgeType === 'green' && item.badgeText}}" class="pill-green">{{item.badgeText}}</view>
+          <view wx:elif="{{item.badgeType === 'red' && item.badgeText}}" class="pill-red tabular">{{item.badgeText}}</view>
+          <text wx:elif="{{item.badgeText}}" class="alt-meta-gray tabular">{{item.badgeText}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部悬浮操作栏 -->
+  <view class="bottom-dock" style="padding-bottom: {{safeBottom + 14}}px;">
+    <block wx:if="{{status === 'open'}}">
+      <view class="dock-confirm-hint">{{dockSummaryText}}</view>
+      <button
+        wx:if="{{canLock}}"
+        class="primary-btn room-primary-btn {{locking ? 'primary-btn--disabled' : ''}}"
+        bindtap="onConfirmLock"
+      >就这么定了</button>
+      <button
+        wx:else
+        class="primary-btn room-primary-btn"
+        bindtap="onTapEditMine"
+      >{{hasMyResponse ? '改我的选择' : (rankedSpots.length > 0 ? '选我的时间和地点' : '选我的时间')}}</button>
+      <button class="dock-nudge-btn" open-type="share">发群里催一下</button>
+    </block>
+
+    <block wx:else>
+      <view class="dock-confirm-hint">{{dockSummaryText}}</view>
+      <button class="primary-btn room-primary-btn" bindtap="onGoInvite">查看聚会邀请</button>
+      <view wx:if="{{canLock}}" class="dock-nudge-btn" bindtap="onUnlockRoom">重新调整</view>
+    </block>
+  </view>
+
+  <!-- 选档码导入弹层 -->
+  <view wx:if="{{showImportSheet}}" class="sheet-mask" bindtap="closeImportSheet">
+    <view class="sheet-panel" style="padding-bottom: {{safeBottom + 24}}px;" catchtap="noop">
+      <view class="sheet-grabber"></view>
+      <view class="sheet-header">
+        <text class="sheet-title">导入好友选档码</text>
+        <view class="sheet-close-btn" bindtap="closeImportSheet">
+          <view class="ico ico-x-gray"></view>
+        </view>
+      </view>
+      <textarea
+        class="import-textarea"
+        value="{{importCodeText}}"
+        placeholder="粘贴好友发来的选档码"
+        placeholder-class="import-placeholder"
+        maxlength="600"
+        bindinput="onImportTextInput"
+      />
+      <view wx:if="{{importError}}" class="import-error">{{importError}}</view>
+      <button class="primary-btn import-submit-btn" bindtap="onConfirmImportCode">合并到看板</button>
+    </view>
+  </view>
+</view>

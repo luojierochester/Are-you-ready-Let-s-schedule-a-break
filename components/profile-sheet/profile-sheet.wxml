@@ -1,0 +1,88 @@
+<view wx:if="{{visible}}" class="ps-mask" catchtap="onMaskTap" catchtouchmove="noop">
+  <view
+    class="ps-sheet"
+    style="padding-bottom: {{sheetPadBottom}}px;"
+    catchtap="noop"
+  >
+    <view class="ps-grabber"></view>
+
+    <!-- Header -->
+    <view class="ps-top">
+      <text class="ps-title">{{hintTitle || '我的名字'}}</text>
+      <view
+        wx:if="{{allowClose}}"
+        class="ps-close-btn"
+        hover-class="ps-tap-opacity"
+        hover-stay-time="80"
+        catchtap="onCloseTap"
+        aria-label="关闭"
+      >
+        <view class="ps-ico ps-ico-close"></view>
+      </view>
+    </view>
+
+    <!-- 144rpx Circular Avatar Preview (Live Character or Color-Matched Silhouette) -->
+    <view
+      class="ps-avatar-preview"
+      style="background: {{activeBg}}; color: {{activeFg}};"
+    >
+      <text wx:if="{{canSave}}" class="ps-avatar-char">{{avatarChar}}</text>
+      <view wx:else class="ps-ico ps-silhouette ps-silhouette--{{activeIndex}}"></view>
+    </view>
+
+    <!-- Centered Rounded Nickname Input (WeChat Compliant type="nickname") -->
+    <view class="ps-input-wrap">
+      <input
+        class="ps-input"
+        type="nickname"
+        value="{{draftNickname}}"
+        placeholder="输入名字或用微信昵称"
+        placeholder-class="ps-input-placeholder"
+        maxlength="12"
+        confirm-type="done"
+        cursor-spacing="180"
+        bindfocus="onNicknameFocus"
+        bindinput="onNicknameInput"
+        bindchange="onNicknameChange"
+        bindblur="onNicknameBlur"
+        bindconfirm="onNicknameConfirm"
+        bindnicknamereview="onNicknameReview"
+      />
+      <view
+        wx:if="{{hasRawText}}"
+        class="ps-clear-hit"
+        hover-class="ps-tap-opacity"
+        hover-stay-time="80"
+        catchtap="onClearNickname"
+        aria-label="清空名字"
+      >
+        <view class="ps-clear-btn">
+          <view class="ps-ico ps-ico-clear"></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 6 Apple Soft Pastel Color Dots -->
+    <view class="ps-color-row">
+      <view
+        wx:for="{{palettes}}"
+        wx:key="color"
+        class="ps-color-dot {{activeIndex === index ? 'ps-color-dot--active' : ''}}"
+        style="background: {{item.swatch}}; {{activeIndex === index ? ('box-shadow: 0 0 0 6rpx #FFFFFF, 0 0 0 11rpx ' + item.fg + ';') : ''}}"
+        hover-class="ps-tap-opacity"
+        hover-stay-time="80"
+        data-index="{{index}}"
+        bindtap="onSelectColor"
+        aria-label="{{item.label}}"
+      ></view>
+    </view>
+
+    <!-- Pure Flat #007AFF Full-Width Save Button (Zero Blue Glow) -->
+    <button
+      class="ps-save-btn {{canSave ? '' : 'ps-save-btn--disabled'}}"
+      hover-class="{{canSave ? 'ps-btn-hover' : ''}}"
+      hover-stay-time="80"
+      bindtap="onSaveTap"
+    >保存</button>
+  </view>
+</view>

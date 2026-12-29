@@ -1,0 +1,244 @@
+<view class="page-shell">
+  <!-- 自定义顶部返回导航 -->
+  <view class="custom-nav" style="height: {{navTotalHeight}}px;">
+    <view class="custom-nav-inner" style="padding-top: {{capsuleTop}}px; height: {{capsuleTop + capsuleHeight}}px;">
+      <view class="nav-back-btn" bindtap="onBack">
+        <view class="ico ico-back-dark"></view>
+      </view>
+    </view>
+  </view>
+
+  <view class="page-content" style="padding-top: {{navTotalHeight + 2}}px; padding-bottom: {{safeBottom + (hasSubmittedBefore ? 148 : 114)}}px;">
+    <!-- 顶部大字标题 + 当前个人胶囊 -->
+    <view class="s5-top-row">
+      <text class="s5-title">选时间和地点</text>
+      <view class="nick-pill-subtle" bindtap="onOpenProfileSheet">
+        <view wx:if="{{hasSetNickname}}" class="nick-dot {{profilePaletteCls}}">{{profileChar}}</view>
+        <view wx:else class="nick-dot avatar--1">
+          <view class="ico ico-user-blue nick-user-ico"></view>
+        </view>
+        <text class="nick-pill-name {{hasSetNickname ? '' : 'nick-pill-name--unset'}}">{{hasSetNickname ? profileName : '设名字'}}</text>
+        <view class="ico ico-chevron-gray nick-chevron"></view>
+      </view>
+    </view>
+
+    <!-- 卡片 A：三态时间涂抹矩阵 -->
+    <view class="card matrix-card">
+      <view class="brush-bar-inline">
+        <view
+          class="brush-btn {{brush === 2 ? 'is-active' : ''}}"
+          bindtap="onSelectBrush"
+          data-brush="2"
+        >
+          <view class="brush-dot brush-dot--free"></view>
+          <text>有空</text>
+        </view>
+        <view
+          class="brush-btn {{brush === 1 ? 'is-active' : ''}}"
+          bindtap="onSelectBrush"
+          data-brush="1"
+        >
+          <view class="brush-dot brush-dot--maybe"></view>
+          <text>勉强</text>
+        </view>
+        <view
+          class="brush-btn {{brush === 0 ? 'is-active' : ''}}"
+          bindtap="onSelectBrush"
+          data-brush="0"
+        >
+          <view class="brush-dot brush-dot--busy"></view>
+          <text>没空</text>
+        </view>
+      </view>
+
+      <!-- 按小时模式下的涂抹/滚动防冲突切换条 -->
+      <view wx:if="{{mode === 'hour'}}" class="hour-lock-row">
+        <text class="hour-lock-tip">{{paintMode ? '在格子里滑动连涂，再点可擦除' : '现在可上下滑页面，点右侧切回连涂'}}</text>
+        <view class="hour-lock-pill {{paintMode ? 'is-paint' : ''}}" bindtap="onTogglePaintMode">
+          {{paintMode ? '滑动涂' : '滑页面'}}
+        </view>
+      </view>
+
+      <!-- 矩阵区：paintMode 为 true 时 catchtouchmove 保证单指连涂不打架 -->
+      <scroll-view
+        scroll-x="{{dateColumns.length > 5}}"
+        class="matrix-scroll"
+        enhanced="{{true}}"
+        show-scrollbar="{{false}}"
+        bindscroll="onMatrixScroll"
+      >
+        <view
+          wx:if="{{paintMode}}"
+          class="matrix-grid"
+          style="grid-template-columns: {{labelColWidth}} repeat({{dateColumns.length}}, minmax(96rpx, 1fr));"
+          catchtouchmove="onGridTouchMove"
+          bindtouchend="onGridTouchEnd"
+          bindtouchcancel="onGridTouchEnd"
+        >
+          <view class="matrix-corner-hint">{{mode === 'hour' ? '时段' : '滑动涂'}}</view>
+          <view wx:for="{{dateColumns}}" wx:key="key" class="matrix-col-head">
+            <text class="matrix-weekday">{{item.weekday}}</text>
+            <text class="matrix-date tabular">{{item.mdShort}}</text>
+          </view>
+
+          <block wx:for="{{matrixRows}}" wx:for-item="row" wx:for-index="rIdx" wx:key="slotKey">
+            <view class="matrix-row-label {{row.isCompactLabel ? 'matrix-row-label--compact' : ''}}">{{row.label}}</view>
+            <view
+              wx:for="{{row.cells}}"
+              wx:for-item="cell"
+              wx:for-index="cIdx"
+              wx:key="flatIndex"
+              class="slot-tile js-slot-cell {{cell.state === 2 ? 'slot-tile--free' : (cell.state === 1 ? 'slot-tile--maybe' : 'slot-tile--busy')}}"
+              bindtouchstart="onCellTouchStart"
+              data-row="{{rIdx}}"
+              data-col="{{cIdx}}"
+              data-index="{{cell.flatIndex}}"
+            >
+              <view wx:if="{{cell.state === 2}}" class="ico ico-check-white slot-ico-check"></view>
+              <view wx:elif="{{cell.state === 1}}" class="ico ico-tilde-amber slot-ico-tilde"></view>
+            </view>
+          </block>
+        </view>
+
+        <!-- 按小时模式切到「滑页面」时：不拦截 touchmove，仅支持点击单格 -->
+        <view
+          wx:else
+          class="matrix-grid"
+          style="grid-template-columns: {{labelColWidth}} repeat({{dateColumns.length}}, minmax(96rpx, 1fr));"
+        >
+          <view class="matrix-corner-hint">时段</view>
+          <view wx:for="{{dateColumns}}" wx:key="key" class="matrix-col-head">
+            <text class="matrix-weekday">{{item.weekday}}</text>
+            <text class="matrix-date tabular">{{item.mdShort}}</text>
+          </view>
+
+          <block wx:for="{{matrixRows}}" wx:for-item="row" wx:for-index="rIdx" wx:key="slotKey">
+            <view class="matrix-row-label {{row.isCompactLabel ? 'matrix-row-label--compact' : ''}}">{{row.label}}</view>
+            <view
+              wx:for="{{row.cells}}"
+              wx:for-item="cell"
+              wx:for-index="cIdx"
+              wx:key="flatIndex"
+              class="slot-tile {{cell.state === 2 ? 'slot-tile--free' : (cell.state === 1 ? 'slot-tile--maybe' : 'slot-tile--busy')}}"
+              bindtap="onCellTapScrollMode"
+              data-row="{{rIdx}}"
+              data-col="{{cIdx}}"
+              data-index="{{cell.flatIndex}}"
+            >
+              <view wx:if="{{cell.state === 2}}" class="ico ico-check-white slot-ico-check"></view>
+              <view wx:elif="{{cell.state === 1}}" class="ico ico-tilde-amber slot-ico-tilde"></view>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+    </view>
+
+    <!-- 卡片 B：想去哪（上下双层舒展防误触布局 + 高德搜索推荐） -->
+    <view class="card venue-card">
+      <view class="venue-card-head">
+        <text class="venue-card-title">想去哪</text>
+        <view
+          wx:if="{{canAddMoreSpots}}"
+          class="venue-head-add"
+          bindtap="onOpenPlacePicker"
+        >
+          <view class="ico ico-plus-blue venue-add-ico"></view>
+          <text>搜地点推荐</text>
+        </view>
+      </view>
+
+      <!-- 已有候选地点列表 -->
+      <block wx:if="{{spotItems.length > 0}}">
+        <view wx:for="{{spotItems}}" wx:key="id" class="venue-item">
+          <view class="venue-head">
+            <view class="venue-name-row">
+              <text class="venue-name">{{item.name}}</text>
+              <view
+                wx:if="{{item.isUnsavedNew}}"
+                class="venue-remove-btn"
+                catchtap="onRemoveNewSpot"
+                data-id="{{item.id}}"
+              >
+                <view class="ico ico-x-gray venue-remove-ico"></view>
+              </view>
+            </view>
+            <text wx:if="{{item.subAddress}}" class="venue-addr">{{item.subAddress}}</text>
+          </view>
+
+          <view class="vote-pills-row">
+            <view
+              class="vote-pill vote-pill--want {{item.vote === 2 ? 'is-active' : ''}}"
+              bindtap="onVoteSpot"
+              data-id="{{item.id}}"
+              data-vote="2"
+            >想去</view>
+            <view
+              class="vote-pill vote-pill--ok {{item.vote === 1 ? 'is-active' : ''}}"
+              bindtap="onVoteSpot"
+              data-id="{{item.id}}"
+              data-vote="1"
+            >可以</view>
+            <view
+              class="vote-pill vote-pill--veto {{item.vote === -1 ? 'is-active' : ''}}"
+              bindtap="onVoteSpot"
+              data-id="{{item.id}}"
+              data-vote="-1"
+            >不去</view>
+          </view>
+
+          <!-- 选「不去」后展开浅粉圆角排雷理由区 -->
+          <view wx:if="{{item.vote === -1}}" class="veto-tray">
+            <view
+              wx:for="{{vetoReasons}}"
+              wx:for-item="reason"
+              wx:key="*this"
+              class="veto-reason {{item.vetoReason === reason ? 'is-active' : ''}}"
+              bindtap="onPickVetoReason"
+              data-id="{{item.id}}"
+              data-reason="{{reason}}"
+            >{{reason}}</view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 初始无候选地点时的精简空态 -->
+      <view wx:else class="venue-empty">
+        <text class="venue-empty-text">还没有候选地点，可以顺手搜一个推荐给大家</text>
+        <view wx:if="{{canAddMoreSpots}}" class="venue-empty-btn" bindtap="onOpenPlacePicker">
+          <view class="ico ico-plus-blue venue-add-ico"></view>
+          <text>搜地点推荐</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 底部半透明柔渐变吸底区 -->
+  <view class="bottom-dock--frosted-fade" style="padding-bottom: {{safeBottom + 14}}px;">
+    <button class="primary-btn fill-submit-btn {{submitting ? 'primary-btn--disabled' : ''}}" bindtap="onSubmitFill">选好了</button>
+    <view wx:if="{{hasSubmittedBefore}}" class="withdraw-btn" bindtap="onWithdrawFill">撤回我的填写</view>
+  </view>
+
+  <!-- 个人资料弹层（名字 + 头像色） -->
+  <profile-sheet
+    visible="{{showProfileSheet}}"
+    nickname="{{profileName}}"
+    avatarColor="{{profileAvatarColor}}"
+    allowClose="{{profileSheetAllowClose}}"
+    hintTitle="{{profileSheetHintTitle}}"
+    safeBottom="{{safeBottom}}"
+    bind:save="onProfileSave"
+    bind:close="onProfileClose"
+  />
+
+  <!-- 高德地点搜索推荐弹层 -->
+  <place-picker
+    visible="{{showPlacePicker}}"
+    mode="single"
+    selectedSpots="{{pickerSelectedSpots}}"
+    maxSelect="{{pickerMaxSelect}}"
+    safeBottom="{{safeBottom}}"
+    bind:confirm="onPlacePickerConfirm"
+    bind:citychange="onPlacePickerCityChange"
+    bind:close="onPlacePickerClose"
+  />
+</view>
