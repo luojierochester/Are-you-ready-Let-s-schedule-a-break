@@ -199,16 +199,35 @@
 }
 
 .hm-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rpx;
   text-align: center;
   font-size: 26rpx;
   font-weight: 500;
   color: var(--text-secondary);
-  padding-bottom: 2rpx;
+  padding-bottom: 4rpx;
+}
+
+.hm-col-week {
+  font-size: 26rpx;
+  line-height: 1.15;
+}
+
+.hm-col-date {
+  font-size: 24rpx;
+  color: var(--text-tertiary);
+  line-height: 1.1;
 }
 
 .hm-col.is-best {
   color: var(--text-primary);
   font-weight: 600;
+}
+
+.hm-col.is-best .hm-col-date {
+  color: var(--color-green-text);
 }
 
 .hm-row-label {

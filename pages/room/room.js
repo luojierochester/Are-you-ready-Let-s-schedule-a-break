@@ -336,8 +336,9 @@ Page({
     let selectedTimeDetail = '';
     let scheduleFallbackNote = '';
 
+    const includeDate = ui.shouldIncludeDateInTitle(g.dates);
     if (activeWin) {
-      const human = ui.formatWindowHuman(activeWin, g.mode);
+      const human = ui.formatWindowHuman(activeWin, g.mode, { includeDate });
       selectedTimeTitle = human.title;
       selectedTimeDetail = ui.formatAvailabilityDetail(activeWin.fullFreeCount, activeWin.maybeCount);
       if (sched.allBusy) {
@@ -366,6 +367,7 @@ Page({
       return {
         key: meta.key,
         weekday: meta.weekday,
+        mdShort: meta.mdShort,
         isSelectedCol: idx === selectedDayIdx
       };
     });
@@ -397,7 +399,7 @@ Page({
     });
 
     const topWindowChips = (sched.topWindows || []).map((w) => {
-      const h = ui.formatWindowHuman(w, g.mode);
+      const h = ui.formatWindowHuman(w, g.mode, { includeDate });
       return {
         id: w.id,
         label: h.title
@@ -459,8 +461,10 @@ Page({
     const str = String(rawTitle || '').trim();
     if (!str) return '';
     const parts = str.split(/\s+/);
-    if (parts.length === 2) {
-      return parts[0] + ' ' + ui.normalizeSlotLabel(parts[1], slotKey);
+    if (parts.length >= 2) {
+      const last = parts[parts.length - 1];
+      const prefix = parts.slice(0, parts.length - 1).join(' ');
+      return prefix + ' ' + ui.normalizeSlotLabel(last, slotKey);
     }
     return str;
   },
@@ -717,18 +721,19 @@ Page({
     let startTime = 0;
     let endTime = 0;
 
+    const includeDateForLock = ui.shouldIncludeDateInTitle(g.dates);
     if (activeWin) {
       dateKey = activeWin.dateKey;
       startSlot = activeWin.startSlot;
       endSlot = activeWin.endSlot;
-      const humanWin = ui.formatWindowHuman(activeWin, g.mode);
+      const humanWin = ui.formatWindowHuman(activeWin, g.mode, { includeDate: includeDateForLock });
       timeTitle = humanWin.title;
       timeSub = humanWin.subTime;
       startTime = activeWin.startTime;
       endTime = activeWin.endTime;
     } else {
       const fallbackWin = { dateKey, startSlot, endSlot, durationSlots: g.durationSlots || 1 };
-      const humanWin = ui.formatWindowHuman(fallbackWin, g.mode);
+      const humanWin = ui.formatWindowHuman(fallbackWin, g.mode, { includeDate: includeDateForLock });
       timeTitle = humanWin.title;
       timeSub = humanWin.subTime;
       const unix = dateUtils.slotWindowToUnixSeconds(dateKey, startSlot, endSlot);

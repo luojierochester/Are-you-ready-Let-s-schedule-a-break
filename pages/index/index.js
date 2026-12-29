@@ -150,11 +150,12 @@ Page({
       topK: 1
     });
 
+    const includeDate = ui.shouldIncludeDateInTitle(g.dates);
     let bestTimeTitle = '等你来选';
     let bestTimeHint = '还没人填';
     if (sched.topWindows.length > 0 && !sched.allBusy) {
       const topWin = sched.topWindows[0];
-      const humanWin = ui.formatWindowHuman(topWin, g.mode);
+      const humanWin = ui.formatWindowHuman(topWin, g.mode, { includeDate });
       bestTimeTitle = humanWin.title;
       bestTimeHint = sched.fallbackUsed ? '最接近的时段' : '最多人有空';
     } else if (filled > 0) {
@@ -199,8 +200,8 @@ Page({
     const decision = g.decision || {};
     const rawTime = String(decision.timeTitle || decision.windowLabel || '已定好时间').trim();
     const timeParts = rawTime.split(/\s+/);
-    const summaryTime = timeParts.length === 2
-      ? (timeParts[0] + ' ' + ui.normalizeSlotLabel(timeParts[1], decision.slotKey))
+    const summaryTime = timeParts.length >= 2
+      ? (timeParts.slice(0, timeParts.length - 1).join(' ') + ' ' + ui.normalizeSlotLabel(timeParts[timeParts.length - 1], decision.slotKey))
       : rawTime;
     const summarySpot = String(decision.spotName || '').trim();
     const avatars = ui.buildAvatarItems(responses, 0, 5);

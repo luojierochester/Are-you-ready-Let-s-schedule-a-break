@@ -2482,6 +2482,56 @@ test('27. BUG-02 & BUG-06: 全新设备零「小林」残留、hasSetNickname �
   assert.strictEqual(cloudRepo.getActiveProfile().nickname, '阿杰');
 });
 
+test('28. utils/date.js 实时动态 1 个月日历计算（跨年、月末截齐、闰年、周一至周日对齐与跨周标题防歧义）', () => {
+  const ui = require('../utils/ui');
+
+  // 1) 跨年整月：2026-12-30 -> 2027-01-30（共 32 天）
+  const crossYear = dateUtils.getUpcomingMonthDates('2026-12-30');
+  assert.strictEqual(crossYear[0], '2026-12-30');
+  assert.strictEqual(crossYear[crossYear.length - 1], '2027-01-30');
+  assert.strictEqual(crossYear.length, 32);
+
+  // 2) 非闰年月末截齐：2026-01-31 -> 2026-02-28（绝不溢出到 3 月）
+  const janNonLeap = dateUtils.getUpcomingMonthDates('2026-01-31');
+  assert.strictEqual(janNonLeap[0], '2026-01-31');
+  assert.strictEqual(janNonLeap[janNonLeap.length - 1], '2026-02-28');
+  assert.strictEqual(janNonLeap.length, 29);
+
+  // 3) 闰年月末截齐：2024-01-31 -> 2024-02-29
+  const janLeap = dateUtils.getUpcomingMonthDates('2024-01-31');
+  assert.strictEqual(janLeap[0], '2024-01-31');
+  assert.strictEqual(janLeap[janLeap.length - 1], '2024-02-29');
+  assert.strictEqual(janLeap.length, 30);
+
+  // 4) 实时当前系统时间（不传参）
+  const liveMonth = dateUtils.getUpcomingMonthDates();
+  const realToday = dateUtils.formatDateKey(new Date());
+  assert.strictEqual(liveMonth[0], realToday, '不传参必须实时从当前系统今天开始');
+  assert.ok(liveMonth.length >= 29 && liveMonth.length <= 32, '动态 1 个月天数必须在 29..32 之间');
+
+  // 5) Apple Calendar 7 列周一至周日分组（含跨年月份标注）
+  const items = crossYear.map((k) => ({ key: k, selected: false }));
+  const sections = dateUtils.buildCalendarMonthSections(items);
+  assert.strictEqual(sections.length, 2);
+  assert.strictEqual(sections[0].monthLabel, '12月');
+  assert.strictEqual(sections[1].monthLabel, '2027年1月');
+  // 2026-12-30 是周三（monIndex=2），前应补 2 个空白格
+  assert.strictEqual(sections[0].cells[0].isPad, true);
+  assert.strictEqual(sections[0].cells[1].isPad, true);
+  assert.strictEqual(sections[0].cells[2].isPad, false);
+  assert.strictEqual(sections[0].cells[2].dayNum, 30);
+
+  // 6) 跨周/跨月标题自动带具体月日防重复星期歧义
+  assert.strictEqual(ui.shouldIncludeDateInTitle(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']), false);
+  assert.strictEqual(ui.shouldIncludeDateInTitle(['2027-01-02', '2027-01-16']), true);
+  const hMulti = ui.formatWindowHuman(
+    { dateKey: '2027-01-16', startSlot: { key: 'dinner', label: '晚上', startHour: 18, endHour: 21 } },
+    'meal',
+    { includeDate: true }
+  );
+  assert.strictEqual(hMulti.title, '1/16 周六 晚上');
+});
+
 // =========================================================================
 // 执行全部测试
 // =========================================================================

@@ -24,8 +24,10 @@ function normalizeInviteTimeTitle(rawTitle, slotKey, fallbackWeekday) {
     return (fallbackWeekday || '') + ' ' + ui.normalizeSlotLabel('', slotKey || 'dinner');
   }
   const parts = str.split(/\s+/);
-  if (parts.length === 2) {
-    return parts[0] + ' ' + ui.normalizeSlotLabel(parts[1], slotKey);
+  if (parts.length >= 2) {
+    const last = parts[parts.length - 1];
+    const prefix = parts.slice(0, parts.length - 1).join(' ');
+    return prefix + ' ' + ui.normalizeSlotLabel(last, slotKey);
   }
   return str;
 }

@@ -11,6 +11,21 @@ const DURATION_OPTIONS = [
   { value: 3, label: '3小时' }
 ];
 
+const CALENDAR_WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
+
+function buildDateItemsFromKeys(keys, selectedSet, todayKey) {
+  return keys.map((key) => {
+    const meta = ui.formatCleanDateMeta(key);
+    return {
+      key: meta.key,
+      mdShort: meta.mdShort,
+      weekday: meta.weekday,
+      isToday: meta.key === todayKey,
+      selected: selectedSet.has(meta.key)
+    };
+  });
+}
+
 function cleanVipName(raw) {
   const cleaned = String(raw || '')
     .replace(/[\r\n\t]+/g, ' ')
@@ -69,10 +84,13 @@ Page({
     loadingEdit: false,
     originalTitle: '',
 
-    // Card 1: 主题 + 日期 + 时间粒度
+    // Card 1: 主题 + 实时 1 个月动态日历 + 时间粒度
     title: '',
     allDates: [],
     visibleDates: [],
+    calendarWeekdays: CALENDAR_WEEKDAYS,
+    calendarSections: [],
+    dateRangeText: '',
     showAllDays: false,
     selectedDateCount: 4,
 
@@ -120,17 +138,16 @@ Page({
       return;
     }
 
-    // 新建模式：彻底零预设默认内容（空标题、无默认必到人、无默认地点）
-    const upcoming7 = dateUtils.getUpcomingDates(7);
-    const allDates = upcoming7.map((key, idx) => {
-      const meta = ui.formatCleanDateMeta(key);
-      return {
-        key: meta.key,
-        mdShort: meta.mdShort,
-        weekday: meta.weekday,
-        selected: idx < 4
-      };
-    });
+    // 新建模式：从当前真实系统日期实时计算未来整 1 个月（绝不写死），零预设默认内容
+    const todayKey = dateUtils.formatDateKey(new Date());
+    this._loadedTodayKey = todayKey;
+    const upcomingMonth = dateUtils.getUpcomingMonthDates();
+    const defaultSelected = new Set(upcomingMonth.slice(0, 4));
+    const allDates = buildDateItemsFromKeys(upcomingMonth, defaultSelected, todayKey);
+    const calendarSections = dateUtils.buildCalendarMonthSections(allDates);
+    const dateRangeText = allDates.length > 1
+      ? (allDates[0].mdShort + ' - ' + allDates[allDates.length - 1].mdShort)
+      : '';
 
     this.setData({
       navTotalHeight: metrics.navTotalHeight,
@@ -143,8 +160,10 @@ Page({
       title: '',
       allDates,
       visibleDates: allDates.slice(0, 5),
+      calendarSections,
+      dateRangeText,
       showAllDays: false,
-      selectedDateCount: 4,
+      selectedDateCount: Math.min(4, allDates.length),
       mode: 'meal',
       durationSlots: 2,
       vipEnabled: false,
@@ -158,6 +177,34 @@ Page({
     const latestCity = amap.getSavedCity();
     if (latestCity && latestCity !== this.data.currentCity) {
       this.setData({ currentCity: latestCity });
+    }
+
+    // 跨午夜自动实时同步最新 1 个月日期窗口（保留用户已勾选的未过期日期）
+    if (!this.data.isEditMode) {
+      const nowTodayKey = dateUtils.formatDateKey(new Date());
+      if (this._loadedTodayKey && nowTodayKey !== this._loadedTodayKey) {
+        this._loadedTodayKey = nowTodayKey;
+        const freshMonth = dateUtils.getUpcomingMonthDates();
+        const prevSelected = new Set(
+          (this.data.allDates || []).filter((d) => d.selected).map((d) => d.key)
+        );
+        const keptSelected = new Set(freshMonth.filter((k) => prevSelected.has(k)));
+        if (keptSelected.size === 0) {
+          freshMonth.slice(0, 4).forEach((k) => keptSelected.add(k));
+        }
+        const allDates = buildDateItemsFromKeys(freshMonth, keptSelected, nowTodayKey);
+        const calendarSections = dateUtils.buildCalendarMonthSections(allDates);
+        const dateRangeText = allDates.length > 1
+          ? (allDates[0].mdShort + ' - ' + allDates[allDates.length - 1].mdShort)
+          : '';
+        this.setData({
+          allDates,
+          visibleDates: allDates.slice(0, 5),
+          calendarSections,
+          dateRangeText,
+          selectedDateCount: keptSelected.size
+        });
+      }
     }
   },
 
@@ -178,27 +225,26 @@ Page({
       this._originalDates = origDates.slice();
       this._originalDatesSet = new Set(origDates);
       this._originalFirstDate = origDates.length > 0 ? origDates[0] : '';
-      const upcoming7 = dateUtils.getUpcomingDates(7);
 
-      // 合并原日期（含已过去日期）与未来 7 天，确保绝不丢失旧日期
+      const todayKey = dateUtils.formatDateKey(new Date());
+      this._loadedTodayKey = todayKey;
+      const upcomingMonth = dateUtils.getUpcomingMonthDates();
+
+      // 合并原日期（含已过去日期）与实时未来 1 个月，确保绝不丢失旧日期且可延展至整月
       const dateSet = new Set();
       origDates.forEach((k) => { if (k) dateSet.add(String(k)); });
-      upcoming7.forEach((k) => { if (k) dateSet.add(String(k)); });
+      upcomingMonth.forEach((k) => { if (k) dateSet.add(String(k)); });
 
       const mergedKeys = Array.from(dateSet).sort();
       const selectedSet = new Set(origDates.map((k) => String(k)));
-      const allDates = mergedKeys.map((key) => {
-        const meta = ui.formatCleanDateMeta(key);
-        return {
-          key: meta.key,
-          mdShort: meta.mdShort,
-          weekday: meta.weekday,
-          selected: selectedSet.has(key)
-        };
-      });
+      const allDates = buildDateItemsFromKeys(mergedKeys, selectedSet, todayKey);
+      const calendarSections = dateUtils.buildCalendarMonthSections(allDates);
+      const dateRangeText = allDates.length > 1
+        ? (allDates[0].mdShort + ' - ' + allDates[allDates.length - 1].mdShort)
+        : '';
 
       const hasSelectedBeyond5 = allDates.some((d, idx) => d.selected && idx >= 5);
-      const showAllDays = hasSelectedBeyond5 || allDates.length > 7;
+      const showAllDays = hasSelectedBeyond5;
       const selectedDateCount = allDates.filter((d) => d.selected).length;
 
       const mode = g.mode === 'hour' ? 'hour' : 'meal';
@@ -223,7 +269,9 @@ Page({
         title: g.title || '',
         originalTitle: g.title || '',
         allDates,
-        visibleDates: showAllDays ? allDates : allDates.slice(0, 5),
+        visibleDates: allDates.slice(0, 5),
+        calendarSections,
+        dateRangeText,
         showAllDays,
         selectedDateCount,
         mode,
@@ -262,7 +310,7 @@ Page({
     const showAllDays = !this.data.showAllDays;
     this.setData({
       showAllDays,
-      visibleDates: showAllDays ? this.data.allDates : this.data.allDates.slice(0, 5)
+      visibleDates: this.data.allDates.slice(0, 5)
     });
   },
 
@@ -300,11 +348,13 @@ Page({
 
     target.selected = !target.selected;
     const nextCount = allDates.filter((d) => d.selected).length;
+    const calendarSections = dateUtils.buildCalendarMonthSections(allDates);
     app.triggerLightHaptic();
 
     this.setData({
       allDates,
-      visibleDates: this.data.showAllDays ? allDates : allDates.slice(0, 5),
+      visibleDates: allDates.slice(0, 5),
+      calendarSections,
       selectedDateCount: nextCount
     });
   },

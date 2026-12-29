@@ -34,15 +34,16 @@
         <view class="s2-label-row s2-label-row--dates">
           <view class="s2-label-group">
             <text class="s2-label">选日期</text>
-            <text class="s2-count-gray tabular">{{selectedDateCount}}天</text>
+            <text class="s2-count-gray tabular">已选 {{selectedDateCount}}天</text>
           </view>
           <view wx:if="{{allDates.length > 5}}" class="s2-more-link" bindtap="onToggleMoreDays">
-            <text>{{showAllDays ? '收起' : '更多'}}</text>
+            <text>{{showAllDays ? '收起' : '选1个月'}}</text>
             <view class="ico ico-chevron-blue {{showAllDays ? 's2-chevron--expanded' : ''}}"></view>
           </view>
         </view>
 
-        <view class="date-pill-row {{showAllDays ? 'date-pill-row--expanded' : ''}}">
+        <!-- 收起态：清爽 5 天快捷方块 -->
+        <view wx:if="{{!showAllDays}}" class="date-pill-row">
           <view
             wx:for="{{visibleDates}}"
             wx:key="key"
@@ -51,7 +52,33 @@
             data-key="{{item.key}}"
           >
             <text class="date-pill-num tabular">{{item.mdShort}}</text>
-            <text class="date-pill-day">{{item.weekday}}</text>
+            <text class="date-pill-day">{{item.isToday ? '今天' : item.weekday}}</text>
+          </view>
+        </view>
+
+        <!-- 展开态：Apple Calendar 实时未来 1 个月 7 列日历 -->
+        <view wx:else class="cal-month-wrap">
+          <view wx:if="{{dateRangeText}}" class="cal-range-hint tabular">可选范围 {{dateRangeText}}</view>
+          <view class="cal-week-header">
+            <text wx:for="{{calendarWeekdays}}" wx:key="*this" class="cal-week-cell">{{item}}</text>
+          </view>
+
+          <view wx:for="{{calendarSections}}" wx:for-item="sec" wx:key="monthKey" class="cal-month-block">
+            <text class="cal-month-title tabular">{{sec.monthLabel}}</text>
+            <view class="cal-days-grid">
+              <block wx:for="{{sec.cells}}" wx:for-item="cell" wx:key="key">
+                <view wx:if="{{cell.isPad}}" class="cal-day-pad"></view>
+                <view
+                  wx:else
+                  class="cal-day-cell {{cell.selected ? 'is-active' : ''}} {{cell.isToday ? 'is-today' : ''}}"
+                  bindtap="onToggleDate"
+                  data-key="{{cell.key}}"
+                >
+                  <text class="cal-day-num tabular">{{cell.dayNum}}</text>
+                  <view wx:if="{{cell.isToday}}" class="cal-today-dot"></view>
+                </view>
+              </block>
+            </view>
           </view>
         </view>
 
@@ -87,7 +114,10 @@
       <!-- Card 2：纯「必须到的人」多人模式 -->
       <view class="card s2-card">
         <view class="switch-row">
-          <text class="switch-label">必须到的人</text>
+          <view class="switch-head-text">
+            <text class="switch-label">必须到的人</text>
+            <text class="switch-desc">比如寿星、主角，优先凑他们有空的时间</text>
+          </view>
           <view class="ios-switch {{vipEnabled ? 'is-on' : ''}}" bindtap="onToggleVip">
             <view class="ios-switch-knob"></view>
           </view>

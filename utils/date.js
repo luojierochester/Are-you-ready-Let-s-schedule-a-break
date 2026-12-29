@@ -158,6 +158,111 @@ function getUpcomingDates(count, baseDate) {
 }
 
 /**
+ * 获取某年某月的总天数（纯数字，month 为 1..12）
+ * @param {number} year
+ * @param {number} month 1..12
+ * @returns {number}
+ */
+function getDaysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
+}
+
+/**
+ * 从当前日期（或指定基准日）实时计算未来整 1 个自然月的全部日期 key（含起止当天）
+ * - 例如 2026-12-30 -> 2027-01-30（自动跨年，共 32 天）
+ * - 例如 2026-01-31 -> 2026-02-28（月末自动截齐不跳进 3 月）
+ * - 例如 2024-01-31 -> 2024-02-29（闰年精确识别）
+ * 全程纯数字日历运算，100% iOS 安全、永不写死
+ * @param {Date|string|number} [baseDate]
+ * @returns {string[]}
+ */
+function getUpcomingMonthDates(baseDate) {
+  let base = null;
+  if (baseDate === undefined || baseDate === null) {
+    const now = new Date();
+    base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  } else {
+    base = parseDateKey(
+      typeof baseDate === 'number' && Number.isFinite(baseDate) ? new Date(baseDate) : baseDate
+    );
+  }
+
+  if (!base) {
+    throw new Error('getUpcomingMonthDates: 无效的 baseDate 参数');
+  }
+
+  const startY = base.getFullYear();
+  const startM = base.getMonth() + 1; // 1..12
+  const startD = base.getDate();
+
+  const endY = startM === 12 ? (startY + 1) : startY;
+  const endM = startM === 12 ? 1 : (startM + 1);
+  const endD = Math.min(startD, getDaysInMonth(endY, endM));
+  const endKey = String(endY) + '-' + pad2(endM) + '-' + pad2(endD);
+
+  const result = [];
+  for (let i = 0; i <= 40; i++) {
+    const cur = new Date(startY, startM - 1, startD + i, 0, 0, 0, 0);
+    const key = formatDateKey(cur);
+    result.push(key);
+    if (key === endKey) break;
+  }
+
+  return result;
+}
+
+/**
+ * 将已排序的日期对象列表按「自然月 + 周一至周日 7 列网格」分组，供 Apple Calendar 风格日历渲染
+ * @param {object[]} dateItems 形如 [{ key, day, mdShort, weekday, selected, isToday }]
+ * @returns {object[]} 形如 [{ monthKey, monthLabel, cells: [{ isPad, key, day, ... }] }]
+ */
+function buildCalendarMonthSections(dateItems) {
+  const list = Array.isArray(dateItems) ? dateItems : [];
+  const sectionMap = new Map();
+  const sections = [];
+
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (!item || !item.key) continue;
+    const d = parseDateKey(item.key);
+    if (!d) continue;
+
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const monthKey = String(y) + '-' + pad2(m);
+    let sec = sectionMap.get(monthKey);
+    if (!sec) {
+      // 周一=0 .. 周日=6，用于首行左对齐补空白格
+      const monIndex = (d.getDay() + 6) % 7;
+      const cells = [];
+      for (let p = 0; p < monIndex; p++) {
+        cells.push({
+          key: 'pad_' + monthKey + '_' + p,
+          isPad: true
+        });
+      }
+      const firstYear = sections.length > 0 ? sections[0].year : y;
+      sec = {
+        monthKey,
+        year: y,
+        month: m,
+        monthLabel: (sections.length > 0 && y !== firstYear) ? (y + '年' + m + '月') : (m + '月'),
+        cells
+      };
+      sectionMap.set(monthKey, sec);
+      sections.push(sec);
+    }
+
+    sec.cells.push(Object.assign({}, item, {
+      isPad: false,
+      dayNum: d.getDate()
+    }));
+  }
+
+  return sections;
+}
+
+/**
  * 获取中文星期标签（周日..周六）
  * @param {string|Date} dateOrKey
  * @returns {string}
@@ -383,6 +488,9 @@ module.exports = {
   formatDateKey,
   parseDateKey,
   getUpcomingDates,
+  getDaysInMonth,
+  getUpcomingMonthDates,
+  buildCalendarMonthSections,
   getWeekdayLabel,
   formatDateShort,
   formatDateMeta,

@@ -214,14 +214,45 @@ function formatCleanDateMeta(dateKey) {
 }
 
 /**
- * 将调度窗口转成极简人话标题与见面时间
- * 如：{ title: '周六 晚上', subTime: '18:30 见' } 或 { title: '周五 20:00', subTime: '20:00 见' }
+ * 判断候选日期是否跨周或存在重复星期（需要展示具体月/日，如 1/16 周六 晚上）
+ * @param {string[]} dates
+ * @returns {boolean}
  */
-function formatWindowHuman(win, mode) {
+function shouldIncludeDateInTitle(dates) {
+  const list = Array.isArray(dates) ? dates : [];
+  if (list.length === 0) return false;
+  if (list.length > 7) return true;
+
+  const weekdays = new Set();
+  let minTs = Infinity;
+  let maxTs = -Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const d = dateUtils.parseDateKey(list[i]);
+    if (!d) continue;
+    const dow = d.getDay();
+    if (weekdays.has(dow)) return true;
+    weekdays.add(dow);
+    const ts = d.getTime();
+    if (ts < minTs) minTs = ts;
+    if (ts > maxTs) maxTs = ts;
+  }
+
+  return Number.isFinite(minTs) && Number.isFinite(maxTs) && (maxTs - minTs) >= 7 * 86400 * 1000;
+}
+
+/**
+ * 将调度窗口转成极简人话标题与见面时间
+ * - 常规单周局：{ title: '周六 晚上', subTime: '18:30 见' }
+ * - 跨周/多周局（includeDate=true）：{ title: '1/16 周六 晚上', subTime: '18:30 见' }
+ */
+function formatWindowHuman(win, mode, options) {
   if (!win) {
     return { title: '待定时间', subTime: '' };
   }
+  const opts = options || {};
+  const includeDate = Boolean(opts.includeDate);
   const meta = formatCleanDateMeta(win.dateKey);
+  const dayPrefix = includeDate ? (meta.mdShort + ' ' + meta.weekday) : meta.weekday;
   const startSlot = win.startSlot || {};
   const endSlot = win.endSlot || startSlot;
 
@@ -230,12 +261,12 @@ function formatWindowHuman(win, mode) {
     const endText = dateUtils.pad2(endSlot.endHour || ((startSlot.startHour || 18) + 1)) + ':' + dateUtils.pad2(endSlot.endMinute || 0);
     if (win.durationSlots && win.durationSlots > 1) {
       return {
-        title: meta.weekday + ' ' + startText + '-' + endText,
+        title: dayPrefix + ' ' + startText + '-' + endText,
         subTime: startText + ' 见'
       };
     }
     return {
-      title: meta.weekday + ' ' + startText,
+      title: dayPrefix + ' ' + startText,
       subTime: startText + ' 见'
     };
   }
@@ -251,7 +282,7 @@ function formatWindowHuman(win, mode) {
     meetStr = '15:00 见';
   }
   return {
-    title: meta.weekday + ' ' + slotName,
+    title: dayPrefix + ' ' + slotName,
     subTime: meetStr
   };
 }
@@ -356,6 +387,7 @@ module.exports = {
   getAvatarPalette,
   buildAvatarItems,
   formatCleanDateMeta,
+  shouldIncludeDateInTitle,
   formatWindowHuman,
   formatAvailabilityDetail,
   formatSpotHuman,

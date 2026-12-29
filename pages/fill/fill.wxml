@@ -51,9 +51,9 @@
         </view>
       </view>
 
-      <!-- 按小时模式下的涂抹/滚动防冲突切换条 -->
-      <view wx:if="{{mode === 'hour'}}" class="hour-lock-row">
-        <text class="hour-lock-tip">{{paintMode ? '在格子里滑动连涂，再点可擦除' : '现在可上下滑页面，点右侧切回连涂'}}</text>
+      <!-- 按小时模式或超 5 天多日期下的涂抹/滚动防冲突切换条 -->
+      <view wx:if="{{mode === 'hour' || dateColumns.length > 5}}" class="hour-lock-row">
+        <text class="hour-lock-tip">{{paintMode ? '在格子里滑动连涂，再点可擦除' : (dateColumns.length > 5 ? '现在可左右滑日期，点右侧切回连涂' : '现在可上下滑页面，点右侧切回连涂')}}</text>
         <view class="hour-lock-pill {{paintMode ? 'is-paint' : ''}}" bindtap="onTogglePaintMode">
           {{paintMode ? '滑动涂' : '滑页面'}}
         </view>

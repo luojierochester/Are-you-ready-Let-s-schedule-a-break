@@ -79,7 +79,10 @@
               wx:for="{{heatmapCols}}"
               wx:key="key"
               class="hm-col {{item.isSelectedCol ? 'is-best' : ''}}"
-            >{{item.weekday}}</view>
+            >
+              <text class="hm-col-week">{{item.weekday}}</text>
+              <text class="hm-col-date tabular">{{item.mdShort}}</text>
+            </view>
 
             <block wx:for="{{heatmapRows}}" wx:for-item="row" wx:key="slotKey">
               <view class="hm-row-label">{{row.label}}</view>
