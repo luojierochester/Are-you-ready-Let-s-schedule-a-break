@@ -166,7 +166,7 @@
       <view class="card s2-card">
         <view class="s2-label-row s2-label-row--spots">
           <text class="switch-label">去哪聚</text>
-          <text wx:if="{{spots.length > 0}}" class="s2-count-gray tabular">{{spots.length}}个</text>
+          <text wx:if="{{spots.length > 0}}" class="s2-count-gray tabular">{{spots.length}}/{{maxSpots}}个</text>
         </view>
 
         <view wx:if="{{spots.length > 0}}" class="chip-wrap">
@@ -180,6 +180,14 @@
               <view class="ico ico-x-blue"></view>
             </view>
           </view>
+          <view
+            wx:if="{{spots.length < maxSpots}}"
+            class="place-chip-add"
+            bindtap="openPlacePicker"
+          >
+            <view class="ico ico-plus-blue place-chip-add-ico"></view>
+            <text>再加地点</text>
+          </view>
         </view>
 
         <view
@@ -188,7 +196,7 @@
         >
           <view class="maps-trigger-left">
             <view class="ico ico-search-gray"></view>
-            <text class="maps-trigger-placeholder">搜商圈、餐馆或地点</text>
+            <text class="maps-trigger-placeholder">{{spots.length > 0 ? '继续搜商圈、餐馆或地点' : '搜商圈、餐馆或地点'}}</text>
           </view>
           <view class="maps-city-tag">
             <text class="maps-city-text">{{currentCity}}</text>
