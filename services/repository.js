@@ -706,6 +706,30 @@ function isCloudPermissionError(err) {
 }
 
 /**
+ * 判断错误是否属于云环境未找到/无效环境错误（-501000 / INVALID_ENV）
+ * @param {*} err
+ * @returns {boolean}
+ */
+function isCloudInvalidEnvError(err) {
+  if (!err) return false;
+  const code = err.errCode !== undefined ? err.errCode : err.code;
+  if (
+    code === -501000 ||
+    code === '-501000' ||
+    code === 'INVALID_ENV'
+  ) {
+    return true;
+  }
+  const msg = String(err.errMsg || err.message || err || '');
+  return (
+    msg.indexOf('-501000') !== -1 ||
+    /Environment\s+not\s+found/i.test(msg) ||
+    /INVALID_ENV/i.test(msg) ||
+    /env\s+check\s+invalid/i.test(msg)
+  );
+}
+
+/**
  * 判断错误是否属于云集合/环境缺失类错误（保留向后兼容导出）
  * @param {*} err
  * @returns {boolean}
@@ -1441,6 +1465,7 @@ class CloudWatchRepository {
     this.lastCloudErrorCode = '';
     this.lastCloudErrorMsg = '';
     this.lastCloudErrorAt = 0;
+    this._envRecoveryStage = 0; // 0: 显式 env；1: wx.cloud.database() 无参；2: 默认绑定环境
 
     this._ensureUserProfile();
     this._initCloud();
@@ -1630,26 +1655,76 @@ class CloudWatchRepository {
     }
   }
 
+  _tryAdvanceEnvRecovery() {
+    if (!this.wxRef || !this.wxRef.cloud || typeof this.wxRef.cloud.database !== 'function') {
+      return false;
+    }
+    if (this._envRecoveryStage === 0) {
+      this._envRecoveryStage = 1;
+      try {
+        const nextDb = this.wxRef.cloud.database();
+        if (nextDb && typeof nextDb.collection === 'function') {
+          this.db = nextDb;
+          return true;
+        }
+      } catch (e) {
+        // 继续尝试默认环境
+      }
+    }
+    if (this._envRecoveryStage === 1) {
+      this._envRecoveryStage = 2;
+      try {
+        if (typeof this.wxRef.cloud.init === 'function') {
+          this.wxRef.cloud.init({ traceUser: true });
+        }
+        const defaultDb = this.wxRef.cloud.database();
+        if (defaultDb && typeof defaultDb.collection === 'function') {
+          this.db = defaultDb;
+          return true;
+        }
+      } catch (e) {
+        return false;
+      }
+    }
+    return false;
+  }
+
   /**
    * 仅当未配置 envId 或无 wx.cloud 时走本地；
-   * 云端就绪后遇到单次错误绝不永久降级或销毁 this.db，仅记录错误并执行 onCloudError！
+   * 云端就绪后遇到单次错误绝不永久降级或销毁 this.db；
+   * 若遇 -501000 / INVALID_ENV，自动依次尝试无参 database() 与小程序默认绑定环境重连一次。
    */
   async _runWithFallback(cloudFn, fallbackFn, onCloudError) {
     if (!this._isCloudAvailable()) {
       return fallbackFn();
     }
-    try {
-      return await cloudFn();
-    } catch (err) {
-      if (err instanceof RangeError || err instanceof TypeError) {
-        throw err;
+    let lastErr = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await cloudFn();
+        if (this.lastCloudErrorCode && attempt > 0) {
+          this.lastCloudError = null;
+          this.lastCloudErrorCode = '';
+          this.lastCloudErrorMsg = '';
+          this.lastCloudErrorAt = 0;
+        }
+        return res;
+      } catch (err) {
+        if (err instanceof RangeError || err instanceof TypeError) {
+          throw err;
+        }
+        lastErr = err;
+        this._recordCloudError(err);
+        if (isCloudInvalidEnvError(err) && this._tryAdvanceEnvRecovery()) {
+          continue;
+        }
+        break;
       }
-      this._recordCloudError(err);
-      if (typeof onCloudError === 'function') {
-        return onCloudError(err);
-      }
-      throw err;
     }
+    if (typeof onCloudError === 'function') {
+      return onCloudError(lastErr);
+    }
+    throw lastErr;
   }
 
   /**
@@ -1831,6 +1906,9 @@ class CloudWatchRepository {
             createdDocs = res && Array.isArray(res.data) ? res.data : [];
           }
         } catch (err) {
+          if (isCloudInvalidEnvError(err) && this._envRecoveryStage < 2) {
+            throw err;
+          }
           this._recordCloudError(err);
         }
 
@@ -2514,6 +2592,7 @@ module.exports = {
   normalizeGathering,
   computeSnapshotSignature,
   isCloudPermissionError,
+  isCloudInvalidEnvError,
   isCloudDegradableError,
   LocalDemoRepository,
   CloudWatchRepository,

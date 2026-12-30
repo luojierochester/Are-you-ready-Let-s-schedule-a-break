@@ -686,7 +686,7 @@ Page({
         reasonHint = '后台服务 ID 未正确绑定到当前小程序，请核对控制台关联状态。';
       }
 
-      const detailLine = errMsg ? ('\n(' + (errCode ? ('[' + errCode + '] ') : '') + ui.truncateText(errMsg, 80) + ')') : '';
+      const detailLine = errMsg ? ('\n(' + (errCode ? ('[' + errCode + '] ') : '') + ui.truncateText(errMsg, 140) + ')') : '';
       wx.showModal({
         title: this.data.isEditMode ? '保存没成功' : '创建没成功',
         content: reasonHint + detailLine,

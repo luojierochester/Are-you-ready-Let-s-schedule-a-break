@@ -2562,6 +2562,136 @@ test('28. utils/date.js 实时动态 1 个月日历计算（跨年、月末截�
   assert.strictEqual(hMulti.title, '1/16 周六 晚上');
 });
 
+test('29. CloudWatchRepository 遇 -501000 Environment not found 自动回退无参 database() 与默认绑定环境重连', async () => {
+  // 场景 A：显式 database({ env }) 报 -501000，无参 database() 立即恢复成功
+  const initCallsA = [];
+  const dbCallsA = [];
+  const mockWxA = {
+    cloud: {
+      init(opts) {
+        initCallsA.push(opts || {});
+      },
+      database(opts) {
+        dbCallsA.push(opts || null);
+        const failMode = Boolean(opts && opts.env);
+        return {
+          collection() {
+            return {
+              async add({ data }) {
+                if (failMode) {
+                  const err = new Error('Environment not found');
+                  err.errCode = -501000;
+                  throw err;
+                }
+                return { _id: 'g_recovered_stage1', data };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const repoA = new repoModule.CloudWatchRepository({
+    envId: 'isolated-mollusk-d7ea5ei11135eec',
+    wxRef: mockWxA,
+    storage: repoModule.createMemoryStorage(),
+    seedDemo: false
+  });
+  const createdA = await repoA.createGathering({
+    title: '阶段1自动恢复',
+    dates: ['2026-12-31'],
+    mode: 'meal'
+  });
+  assert.strictEqual(createdA.id, 'g_recovered_stage1');
+  assert.strictEqual(dbCallsA.length, 2, '应先尝试 database({env}) 再自动回退无参 database()');
+  assert.strictEqual(dbCallsA[1], null);
+  assert.strictEqual(repoA.getCloudDiagnostics().lastErrorCode, '', '恢复成功后应清空旧错误码');
+
+  // 场景 B：前两阶段均报 -501000，自动切换默认绑定环境 init({ traceUser: true }) + database() 后成功
+  const initCallsB = [];
+  let useDefaultEnvOk = false;
+  const mockWxB = {
+    cloud: {
+      init(opts) {
+        initCallsB.push(opts || {});
+        if (!opts || !opts.env) {
+          useDefaultEnvOk = true;
+        }
+      },
+      database() {
+        const okNow = useDefaultEnvOk;
+        return {
+          collection() {
+            return {
+              async add() {
+                if (!okNow) {
+                  const err = new Error('[-501000] Environment not found');
+                  err.errCode = -501000;
+                  throw err;
+                }
+                return { _id: 'g_recovered_stage2' };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const repoB = new repoModule.CloudWatchRepository({
+    envId: 'isolated-mollusk-d7ea5ei11135eec',
+    wxRef: mockWxB,
+    storage: repoModule.createMemoryStorage(),
+    seedDemo: false
+  });
+  const createdB = await repoB.createGathering({
+    title: '阶段2默认环境恢复',
+    dates: ['2026-12-31'],
+    mode: 'meal'
+  });
+  assert.strictEqual(createdB.id, 'g_recovered_stage2');
+  assert.strictEqual(initCallsB.length, 2);
+  assert.strictEqual(initCallsB[1].env, undefined, '阶段2应以默认绑定环境重新 init');
+
+  // 场景 C：所有阶段均报 -501000 时有界终止（绝不死循环）并透出清晰错误
+  let attemptCountC = 0;
+  const mockWxC = {
+    cloud: {
+      init() {},
+      database() {
+        return {
+          collection() {
+            return {
+              async add() {
+                attemptCountC++;
+                const err = new Error('Environment not found');
+                err.errCode = -501000;
+                throw err;
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+  const repoC = new repoModule.CloudWatchRepository({
+    envId: 'isolated-mollusk-d7ea5ei11135eec',
+    wxRef: mockWxC,
+    storage: repoModule.createMemoryStorage(),
+    seedDemo: false
+  });
+  let threwC = false;
+  try {
+    await repoC.createGathering({ title: '有界失败测试', dates: ['2026-12-31'], mode: 'meal' });
+  } catch (e) {
+    threwC = true;
+    assert.strictEqual(repoModule.isCloudInvalidEnvError(e), true);
+  }
+  assert.strictEqual(threwC, true);
+  assert.strictEqual(attemptCountC, 3, '最多尝试 3 次（显式 env / 无参 db / 默认 env），绝不死循环');
+});
+
 // =========================================================================
 // 执行全部测试
 // =========================================================================
