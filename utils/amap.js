@@ -9,6 +9,8 @@
 const envConfig = require('../config/env');
 
 const DEFAULT_ERROR_MSG = '没连上地图搜索，可以直接添加输入的名字';
+const DOMAIN_ERROR_MSG = '地图域名未配置（需在微信后台 request 合法域名加入 restapi.amap.com），暂时可直接添加';
+const KEY_ERROR_MSG = '高德地图 Key 异常，暂时可直接添加输入的名字';
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 分钟
 const MAX_CACHE_ENTRIES = 40;
 const REQUEST_TIMEOUT_MS = 6000;
@@ -560,6 +562,91 @@ function getCategoryTab(categoryKey) {
   return CATEGORY_TABS[0];
 }
 
+function formatAmapFailureMessage(rawError) {
+  const errText = asCleanString(rawError);
+  const lower = errText.toLowerCase();
+  if (lower.indexOf('domain list') !== -1 || lower.indexOf('url not in domain') !== -1) {
+    return DOMAIN_ERROR_MSG;
+  }
+  if (lower.indexOf('invalid_user_key') !== -1 || lower.indexOf('userkey') !== -1) {
+    return KEY_ERROR_MSG;
+  }
+  return DEFAULT_ERROR_MSG;
+}
+
+/**
+ * 将高德 IP 定位返回的城市名清洗为简洁城市名（如 "青岛市" -> "青岛"）
+ */
+function normalizeDetectedCityName(rawCity, rawProvince) {
+  let city = asCleanString(rawCity);
+  if (!city) {
+    const prov = asCleanString(rawProvince);
+    if (/^(北京|上海|天津|重庆)/.test(prov)) {
+      city = prov;
+    }
+  }
+  if (!city) return '';
+  // 去掉末尾常见的「市」字，保持与常用城市胶囊风格一致（如 青岛市 -> 青岛）
+  if (city.length >= 3 && city.charAt(city.length - 1) === '市') {
+    city = city.slice(0, -1);
+  }
+  return safeSliceChars(city, 12);
+}
+
+/**
+ * 免定位权限自动识别当前所在城市（走高德 Web 服务 /v3/ip，无需微信 wx.getLocation 隐私审批）
+ * @param {object} [options]
+ * @returns {Promise<{ ok: boolean, city: string, error: string }>}
+ */
+async function detectCurrentCity(options) {
+  try {
+    const opts = options || {};
+    const apiKey = asCleanString(opts.key !== undefined ? opts.key : envConfig.AMAP_KEY);
+    const baseUrl = asCleanString(opts.baseUrl !== undefined ? opts.baseUrl : envConfig.AMAP_BASE_URL) || 'https://restapi.amap.com';
+    const wxObj = opts.wxRef || (typeof wx !== 'undefined' ? wx : null);
+
+    if (!apiKey || !wxObj || typeof wxObj.request !== 'function') {
+      return { ok: false, city: '', error: DEFAULT_ERROR_MSG };
+    }
+
+    const url = buildQueryUrl(baseUrl, '/v3/ip', { key: apiKey });
+    const res = await requestAmapJson(wxObj, url);
+    if (!res.ok || !res.data) {
+      return { ok: false, city: '', error: formatAmapFailureMessage(res.error) };
+    }
+
+    const city = normalizeDetectedCityName(res.data.city, res.data.province);
+    if (!city) {
+      return { ok: false, city: '', error: '暂未识别到当前城市，请手动选择' };
+    }
+
+    return { ok: true, city, error: '' };
+  } catch (err) {
+    return { ok: false, city: '', error: DEFAULT_ERROR_MSG };
+  }
+}
+
+/**
+ * 检查本地是否已手动保存过城市偏好
+ */
+function hasSavedCity(storage) {
+  const key = envConfig.STORAGE_KEYS.AMAP_CITY || 'yj_amap_city_v1';
+  try {
+    if (storage && typeof storage.get === 'function') {
+      return Boolean(asCleanString(storage.get(key)));
+    }
+    if (storage && typeof storage.getStorageSync === 'function') {
+      return Boolean(asCleanString(storage.getStorageSync(key)));
+    }
+    if (typeof wx !== 'undefined' && typeof wx.getStorageSync === 'function') {
+      return Boolean(asCleanString(wx.getStorageSync(key)));
+    }
+  } catch (e) {
+    // ignore
+  }
+  return false;
+}
+
 /**
  * 搜索高德地点与商圈
  * - category === 'all' 优先查 /v3/assistant/inputtips；结果较少或失败时补充 /v3/place/text
@@ -610,15 +697,19 @@ async function searchPlaces(options) {
 
     let collected = [];
     let anySuccess = false;
+    let lastRawError = '';
 
     if (tab.key === 'all') {
-      // 1) 优先查 inputtips（联想全面、含商圈与门店）
+      // 1) 优先查 inputtips（联想全面、含商圈与门店；指定城市时严格 citylimit=true 只搜同城）
       const tipsParams = {
         key: apiKey,
         keywords: keyword,
         datatype: 'poi'
       };
-      if (effectiveCity) tipsParams.city = effectiveCity;
+      if (effectiveCity) {
+        tipsParams.city = effectiveCity;
+        tipsParams.citylimit = 'true';
+      }
 
       const tipsUrl = buildQueryUrl(baseUrl, '/v3/assistant/inputtips', tipsParams);
       const tipsRes = await requestAmapJson(wxObj, tipsUrl);
@@ -629,9 +720,11 @@ async function searchPlaces(options) {
           const norm = normalizeTipItem(tipsList[i], i, 'all');
           if (norm) collected.push(norm);
         }
+      } else if (tipsRes.error) {
+        lastRawError = tipsRes.error;
       }
 
-      // 2) 若 inputtips 失败或有效结果较少，补充查询 place/text
+      // 2) 若 inputtips 失败或有效结果较少，补充查询 place/text（例如搜“螺蛳粉”“火锅”等通用品类词）
       if (!anySuccess || collected.length < INPUTTIPS_FALLBACK_MIN_ITEMS) {
         const textParams = {
           key: apiKey,
@@ -640,7 +733,10 @@ async function searchPlaces(options) {
           page: 1,
           extensions: 'base'
         };
-        if (effectiveCity) textParams.city = effectiveCity;
+        if (effectiveCity) {
+          textParams.city = effectiveCity;
+          textParams.citylimit = 'true';
+        }
 
         const textUrl = buildQueryUrl(baseUrl, '/v3/place/text', textParams);
         const textRes = await requestAmapJson(wxObj, textUrl);
@@ -651,10 +747,12 @@ async function searchPlaces(options) {
             const norm = normalizePoiItem(pois[i], i, 'all');
             if (norm) collected.push(norm);
           }
+        } else if (textRes.error) {
+          lastRawError = textRes.error;
         }
       }
     } else {
-      // 指定品类直接查 place/text，携带高德 types 精准分类与坐标
+      // 指定品类直接查 place/text，携带高德 types 精准分类与坐标，选定城市严格同城限定
       const textParams = {
         key: apiKey,
         keywords: keyword,
@@ -663,7 +761,10 @@ async function searchPlaces(options) {
         page: 1,
         extensions: 'base'
       };
-      if (effectiveCity) textParams.city = effectiveCity;
+      if (effectiveCity) {
+        textParams.city = effectiveCity;
+        textParams.citylimit = 'true';
+      }
 
       const textUrl = buildQueryUrl(baseUrl, '/v3/place/text', textParams);
       const textRes = await requestAmapJson(wxObj, textUrl);
@@ -674,6 +775,8 @@ async function searchPlaces(options) {
           const norm = normalizePoiItem(pois[i], i, tab.key);
           if (norm) collected.push(norm);
         }
+      } else if (textRes.error) {
+        lastRawError = textRes.error;
       }
     }
 
@@ -682,7 +785,7 @@ async function searchPlaces(options) {
         ok: false,
         items: [],
         fromCache: false,
-        error: DEFAULT_ERROR_MSG
+        error: formatAmapFailureMessage(lastRawError)
       };
     }
 
@@ -761,10 +864,13 @@ module.exports = {
   CACHE_TTL_MS,
   MAX_CACHE_ENTRIES,
   DEFAULT_ERROR_MSG,
+  DOMAIN_ERROR_MSG,
   asCleanString,
   parseLocation,
   buildShortSubAddress,
   searchPlaces,
+  detectCurrentCity,
+  hasSavedCity,
   getSavedCity,
   saveCity,
   clearSearchCache

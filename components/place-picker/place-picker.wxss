@@ -418,6 +418,29 @@
   gap: 18rpx;
 }
 
+.pp-city-locate-btn {
+  height: 84rpx;
+  padding: 0 28rpx;
+  margin-bottom: 28rpx;
+  border-radius: 26rpx;
+  background: #EAF3FF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  box-sizing: border-box;
+}
+
+.pp-city-locate-btn--busy {
+  opacity: 0.65;
+}
+
+.pp-city-locate-text {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #007AFF;
+}
+
 .pp-city-pill {
   min-width: 148rpx;
   height: 76rpx;

@@ -71,6 +71,16 @@
         show-scrollbar="{{false}}"
       >
         <view class="pp-city-panel" style="padding-bottom: {{singleBottomSpace}}px;">
+          <view
+            class="pp-city-locate-btn {{locatingCity ? 'pp-city-locate-btn--busy' : ''}}"
+            hover-class="pp-tap-opacity"
+            hover-stay-time="80"
+            bindtap="onDetectCurrentCity"
+          >
+            <view class="pp-ico pp-ico-pin"></view>
+            <text class="pp-city-locate-text">{{locatingCity ? '正在定位当前城市…' : '自动定位当前城市'}}</text>
+          </view>
+
           <view class="pp-city-section-label">常用城市</view>
           <view class="pp-city-grid">
             <view

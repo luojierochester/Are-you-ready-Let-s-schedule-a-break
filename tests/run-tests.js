@@ -1947,23 +1947,53 @@ test('24. utils/amap.js: 空数组 [] 防崩溃、精简 subAddress、坐标解�
   assert.ok(requestedUrls[2].indexOf('types=050000') !== -1);
   assert.strictEqual(requestedUrls[2].indexOf('city='), -1, '选择全国时不应传 city 参数');
 
-  // 8) 网络失败 / 额度超限优雅降级，绝不抛异常，且不缓存失败结果
-  const failWx = {
+  // 8) 域名未配置 vs 网络超时均优雅降级，绝不抛异常，且不缓存失败结果
+  const domainFailWx = {
     request(opts) {
       opts.fail({ errMsg: 'request:fail url not in domain list' });
     }
   };
-  const failRes = await amap.searchPlaces({ keyword: '海底捞', city: '上海', category: 'food', wxRef: failWx });
-  assert.strictEqual(failRes.ok, false);
-  assert.deepStrictEqual(failRes.items, []);
-  assert.strictEqual(failRes.error, '没连上地图搜索，可以直接添加输入的名字');
+  const domainFailRes = await amap.searchPlaces({ keyword: '海底捞', city: '上海', category: 'food', wxRef: domainFailWx });
+  assert.strictEqual(domainFailRes.ok, false);
+  assert.deepStrictEqual(domainFailRes.items, []);
+  assert.strictEqual(domainFailRes.error, amap.DOMAIN_ERROR_MSG);
 
-  // 恢复网络再搜同一词不会命中错误缓存
+  const timeoutFailWx = {
+    request(opts) {
+      opts.fail({ errMsg: 'request:fail timeout' });
+    }
+  };
+  const timeoutRes = await amap.searchPlaces({ keyword: '螺蛳粉', city: '青岛', category: 'food', wxRef: timeoutFailWx });
+  assert.strictEqual(timeoutRes.ok, false);
+  assert.strictEqual(timeoutRes.error, amap.DEFAULT_ERROR_MSG);
+
+  // 恢复网络再搜同一词不会命中错误缓存，且指定城市携带 citylimit=true
   const recoveredRes = await amap.searchPlaces({ keyword: '海底捞', city: '上海', category: 'food', wxRef: mockWx });
   assert.strictEqual(recoveredRes.ok, true);
   assert.strictEqual(recoveredRes.fromCache, false);
+  assert.ok(requestedUrls[requestedUrls.length - 1].indexOf('citylimit=true') !== -1, '指定城市搜索应携带 citylimit=true');
 
-  // 9) 城市持久化读写
+  // 9) 免权限 IP 城市自动识别（正常国内城市清洗末尾「市」+ 境外/代理空数组 [] 优雅兜底）
+  const ipOkWx = {
+    request(opts) {
+      assert.ok(opts.url.indexOf('/v3/ip') !== -1);
+      opts.success({ statusCode: 200, data: { status: '1', info: 'OK', province: '山东省', city: '青岛市' } });
+    }
+  };
+  const ipOk = await amap.detectCurrentCity({ wxRef: ipOkWx });
+  assert.strictEqual(ipOk.ok, true);
+  assert.strictEqual(ipOk.city, '青岛');
+
+  const ipEmptyWx = {
+    request(opts) {
+      opts.success({ statusCode: 200, data: { status: '1', info: 'OK', province: [], city: [] } });
+    }
+  };
+  const ipEmpty = await amap.detectCurrentCity({ wxRef: ipEmptyWx });
+  assert.strictEqual(ipEmpty.ok, false);
+  assert.strictEqual(ipEmpty.city, '');
+
+  // 10) 城市持久化读写
   const memStore = repoModule.createMemoryStorage();
   assert.strictEqual(amap.getSavedCity(memStore), '全国');
   assert.strictEqual(amap.saveCity('南昌', memStore), '南昌');

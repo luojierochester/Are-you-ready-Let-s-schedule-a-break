@@ -96,17 +96,19 @@
           >按小时</view>
         </view>
 
-        <!-- 按小时模式下平滑出现连续时长选择行 -->
+        <!-- 按小时模式下支持 1~12 小时自定义手调时长 -->
         <view wx:if="{{mode === 'hour'}}" class="duration-row">
           <text class="duration-label">聚会时长</text>
-          <view class="duration-pills">
+          <view class="duration-stepper">
             <view
-              wx:for="{{durationOptions}}"
-              wx:key="value"
-              class="duration-pill {{durationSlots === item.value ? 'is-active' : ''}}"
-              bindtap="onSelectDuration"
-              data-val="{{item.value}}"
-            >{{item.label}}</view>
+              class="stepper-btn {{durationSlots <= minDurationHours ? 'is-disabled' : ''}}"
+              bindtap="onDecreaseDuration"
+            >−</view>
+            <text class="stepper-val tabular">{{durationSlots}}小时</text>
+            <view
+              class="stepper-btn {{durationSlots >= maxDurationHours ? 'is-disabled' : ''}}"
+              bindtap="onIncreaseDuration"
+            >+</view>
           </view>
         </view>
       </view>

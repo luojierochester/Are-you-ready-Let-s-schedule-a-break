@@ -5,11 +5,8 @@ const schulze = require('../../utils/schulze');
 const amap = require('../../utils/amap');
 const ui = require('../../utils/ui');
 
-const DURATION_OPTIONS = [
-  { value: 1, label: '1小时' },
-  { value: 2, label: '2小时' },
-  { value: 3, label: '3小时' }
-];
+const MIN_DURATION_HOURS = 1;
+const MAX_DURATION_HOURS = 12;
 
 const CALENDAR_WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -96,7 +93,8 @@ Page({
 
     mode: 'meal',
     durationSlots: 2,
-    durationOptions: DURATION_OPTIONS,
+    minDurationHours: MIN_DURATION_HOURS,
+    maxDurationHours: MAX_DURATION_HOURS,
 
     // Card 2: 多人「必须到的人」
     vipEnabled: false,
@@ -248,7 +246,7 @@ Page({
       const selectedDateCount = allDates.filter((d) => d.selected).length;
 
       const mode = g.mode === 'hour' ? 'hour' : 'meal';
-      const durationSlots = (mode === 'hour' && g.durationSlots >= 1 && g.durationSlots <= 3)
+      const durationSlots = (mode === 'hour' && g.durationSlots >= MIN_DURATION_HOURS && g.durationSlots <= MAX_DURATION_HOURS)
         ? g.durationSlots
         : 2;
 
@@ -373,12 +371,24 @@ Page({
     this.setData({ mode });
   },
 
-  onSelectDuration(e) {
-    const val = Number(e.currentTarget.dataset.val);
-    if (val >= 1 && val <= 3) {
-      app.triggerLightHaptic();
-      this.setData({ durationSlots: val });
+  onDecreaseDuration() {
+    const cur = Number(this.data.durationSlots) || 2;
+    if (cur <= MIN_DURATION_HOURS) {
+      wx.showToast({ title: '最少 1 小时', icon: 'none' });
+      return;
     }
+    app.triggerLightHaptic();
+    this.setData({ durationSlots: cur - 1 });
+  },
+
+  onIncreaseDuration() {
+    const cur = Number(this.data.durationSlots) || 2;
+    if (cur >= MAX_DURATION_HOURS) {
+      wx.showToast({ title: '最多 12 小时', icon: 'none' });
+      return;
+    }
+    app.triggerLightHaptic();
+    this.setData({ durationSlots: cur + 1 });
   },
 
   // ---------- Card 2: 多人「必须到的人」 ----------
@@ -659,9 +669,30 @@ Page({
       });
     } catch (err) {
       this.setData({ submitting: false });
-      wx.showToast({
-        title: this.data.isEditMode ? '保存失败，请重试' : '创建失败，请重试',
-        icon: 'none'
+      const repo = app.getRepo();
+      const diag = (repo && typeof repo.getCloudDiagnostics === 'function')
+        ? repo.getCloudDiagnostics()
+        : null;
+      const errCode = (err && (err.errCode !== undefined ? err.errCode : err.code)) || (diag && diag.lastErrorCode) || '';
+      const errMsg = (err && (err.errMsg || err.message)) || (diag && diag.lastErrorMsg) || '';
+      const combined = (String(errCode) + ' ' + String(errMsg)).toLowerCase();
+
+      let reasonHint = '暂时没连上服务器，请检查网络后再试。';
+      if (combined.indexOf('-502005') !== -1 || combined.indexOf('collection not exist') !== -1 || combined.indexOf('table') !== -1) {
+        reasonHint = '后台数据库缺少 gatherings 集合，请检查集合名称是否拼写准确。';
+      } else if (combined.indexOf('-601034') !== -1 || combined.indexOf('not enabled') !== -1 || combined.indexOf('no permission') !== -1) {
+        reasonHint = '小程序尚未开启开发服务权限，请先在微信开发者工具点一次顶部「云开发」完成授权。';
+      } else if (combined.indexOf('-501000') !== -1 || combined.indexOf('env check invalid') !== -1 || combined.indexOf('invalid_env') !== -1) {
+        reasonHint = '后台服务 ID 未正确绑定到当前小程序，请核对控制台关联状态。';
+      }
+
+      const detailLine = errMsg ? ('\n(' + (errCode ? ('[' + errCode + '] ') : '') + ui.truncateText(errMsg, 80) + ')') : '';
+      wx.showModal({
+        title: this.data.isEditMode ? '保存没成功' : '创建没成功',
+        content: reasonHint + detailLine,
+        showCancel: false,
+        confirmText: '知道了',
+        confirmColor: '#007AFF'
       });
     }
   }

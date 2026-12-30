@@ -117,6 +117,7 @@ Component({
     categoryTabs: amap.CATEGORY_TABS,
     popularCities: amap.POPULAR_CITIES,
     showCityPanel: false,
+    locatingCity: false,
     customCityInput: '',
     inputFocus: false,
     loading: false,
@@ -201,6 +202,7 @@ Component({
         fallbackDisplayName: '',
         activeCategory: 'all',
         showCityPanel: false,
+        locatingCity: false,
         customCityInput: '',
         inputFocus: false,
         loading: false,
@@ -213,6 +215,18 @@ Component({
         dockPadBottom: Math.max(16, safe + 8),
         singleBottomSpace: Math.max(24, safe + 18)
       });
+
+      // 首次未选过城市时静默走免权限 IP 城市识别（绝不弹窗打扰）
+      if (savedCity === '全国' && !amap.hasSavedCity() && !this._triedAutoCity) {
+        this._triedAutoCity = true;
+        amap.detectCurrentCity().then((res) => {
+          if (!this._wasVisible || !res || !res.ok || !res.city) return;
+          if (this.data.city !== '全国') return;
+          const autoCity = amap.saveCity(res.city);
+          this.setData({ city: autoCity });
+          this.triggerEvent('citychange', { city: autoCity });
+        });
+      }
     },
 
     _normalizeSpotList(rawList) {
@@ -400,6 +414,29 @@ Component({
         : '';
       if (!chosen) return;
       this._applyCity(chosen);
+    },
+
+    async onDetectCurrentCity() {
+      if (this.data.locatingCity) return;
+      triggerHaptic();
+      this.setData({ locatingCity: true });
+      const res = await amap.detectCurrentCity();
+      if (!this._wasVisible) return;
+      this.setData({ locatingCity: false });
+
+      if (!res || !res.ok || !res.city) {
+        wx.showToast({
+          title: (res && res.error) ? res.error : '暂未识别到城市，请手动选择',
+          icon: 'none'
+        });
+        return;
+      }
+
+      this._applyCity(res.city);
+      wx.showToast({
+        title: '已切到 ' + res.city,
+        icon: 'none'
+      });
     },
 
     onCustomCityInput(e) {
