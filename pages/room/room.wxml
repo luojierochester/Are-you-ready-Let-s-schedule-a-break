@@ -22,7 +22,7 @@
       </view>
 
       <view class="s6-members-row">
-        <view class="avatar-stack">
+        <view wx:if="{{avatars.length > 0}}" class="avatar-stack">
           <view
             wx:for="{{avatars}}"
             wx:key="key"

@@ -650,7 +650,7 @@ Page({
         return;
       }
 
-      // 新建模式
+      // 新建模式（expectedParticipants=0 表示动态人数，按实际填写人数实时变化）
       const created = await repo.createGathering({
         title: finalTitle,
         creatorUid: profile.clientUid,
@@ -658,7 +658,7 @@ Page({
         mode,
         dates: selectedDates,
         durationSlots,
-        expectedParticipants: 6,
+        expectedParticipants: 0,
         requiredParticipants,
         spots: finalSpots
       });

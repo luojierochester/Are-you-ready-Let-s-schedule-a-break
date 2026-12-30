@@ -234,16 +234,9 @@ Page({
     const canLock = isHost || isLocal;
 
     const filled = responses.length;
-    const expected = Math.max(gathering.expectedParticipants || 0, filled);
-    const filledSummary = gathering.expectedParticipants
-      ? (filled + '/' + expected + ' 已填')
-      : (filled + '人已填');
+    const filledSummary = filled + '人已填';
 
-    const avatars = ui.buildAvatarItems(
-      responses,
-      gathering.status === 'open' ? (gathering.expectedParticipants || 0) : 0,
-      6
-    );
+    const avatars = ui.buildAvatarItems(responses, 0, 6);
 
     // 1. 计算连续时间窗调度与 5 级苹果绿热力图
     const sched = scheduler.computeSchedule({

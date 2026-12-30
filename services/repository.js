@@ -447,7 +447,7 @@ function normalizeGathering(raw) {
     durationSlots,
     expectedParticipants: Number.isInteger(raw.expectedParticipants) && raw.expectedParticipants > 0
       ? raw.expectedParticipants
-      : 6,
+      : 0,
     requiredParticipants: sanitizeRequiredParticipants(raw.requiredParticipants),
     spots,
     status: raw.status === 'locked' ? 'locked' : 'open',
@@ -606,7 +606,7 @@ function buildUpdatedGatheringFields(currentGathering, patch) {
     ? schulze.safeSliceChars(String(data.description || '').trim(), 120)
     : (currentGathering.description || '');
 
-  const nextExpected = (Number.isInteger(data.expectedParticipants) && data.expectedParticipants > 0)
+  const nextExpected = (Number.isInteger(data.expectedParticipants) && data.expectedParticipants >= 0)
     ? data.expectedParticipants
     : currentGathering.expectedParticipants;
 
@@ -1018,7 +1018,9 @@ class LocalDemoRepository {
       dates,
       slots,
       durationSlots,
-      expectedParticipants: data.expectedParticipants || 6,
+      expectedParticipants: Number.isInteger(data.expectedParticipants) && data.expectedParticipants > 0
+        ? data.expectedParticipants
+        : 0,
       requiredParticipants: cleanRequired,
       spots: cleanSpots,
       status: 'open',
@@ -1814,7 +1816,9 @@ class CloudWatchRepository {
           dates,
           slots,
           durationSlots,
-          expectedParticipants: data.expectedParticipants || 6,
+          expectedParticipants: Number.isInteger(data.expectedParticipants) && data.expectedParticipants > 0
+            ? data.expectedParticipants
+            : 0,
           requiredParticipants: cleanRequired,
           spots: cleanSpots,
           status: 'open',

@@ -1742,7 +1742,7 @@ scenario('场景 4 · 双机 CloudBase pgdoc 实机仿真（BUG-01 回归 + 同�
   let syncedOnRoomA = false;
   for (let wait = 0; wait < 35; wait++) {
     if (
-      roomA.data.filledSummary.indexOf('2/') === 0 &&
+      roomA.data.filledSummary === '2人已填' &&
       roomA.data.rankedSpots.some((s) => s.name === '太二酸菜鱼（融创茂店）')
     ) {
       syncedOnRoomA = true;
@@ -1750,6 +1750,7 @@ scenario('场景 4 · 双机 CloudBase pgdoc 实机仿真（BUG-01 回归 + 同�
     }
     await sleep(100);
   }
+  assert.strictEqual(createdRoom.expectedParticipants, 0, '新建约局默认动态人数（0），绝不写死 6 人');
   assert.strictEqual(syncedOnRoomA, true, '手机 A 的 pages/room 必须通过 cloud_poll 自动收到手机 B 的最新响应与推荐地点');
   assert.strictEqual(roomA.data.pendingVipText, '', '2 位必到人均已填完，待填提示应清空');
   assert.strictEqual(roomA.data.rankedSpots[0].name, '蛙喔牛蛙（融创茂店）', '2 人投「想去」的蛙喔牛蛙应排第 1');

@@ -133,12 +133,9 @@ Page({
 
   _buildOpenCard(g, responses) {
     const filled = responses.length;
-    const expected = Math.max(g.expectedParticipants || 0, filled);
-    const progressText = g.expectedParticipants
-      ? (filled + '/' + expected + '人')
-      : (filled + '人已填');
+    const progressText = filled + '人已填';
 
-    const avatars = ui.buildAvatarItems(responses, g.expectedParticipants || 0, 6);
+    const avatars = ui.buildAvatarItems(responses, 0, 6);
 
     const sched = scheduler.computeSchedule({
       dates: g.dates,
