@@ -300,6 +300,20 @@
   flex: 6;
 }
 
+/* 仅发起人可见的轻量解锁文字按钮 */
+.s7-host-unlock {
+  margin-top: 28rpx;
+  text-align: center;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--color-blue);
+  padding: 12rpx 24rpx;
+}
+
+.s7-host-unlock:active {
+  opacity: 0.6;
+}
+
 /* 离屏 Canvas 2D 节点 */
 .offscreen-canvas {
   position: fixed;

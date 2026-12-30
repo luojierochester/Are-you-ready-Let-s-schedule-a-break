@@ -77,6 +77,9 @@
         </view>
       </view>
     </view>
+
+    <!-- 仅发起人可见的温和解锁入口，从首页直接进入邀请卡时也能随时重新调整 -->
+    <view wx:if="{{loaded && canUnlock}}" class="s7-host-unlock" bindtap="onUnlockFromInvite">重新调整时间和地点</view>
   </view>
 
   <!-- 隐藏离屏 Canvas 2D（严禁 display: none，保持 DOM 挂载） -->

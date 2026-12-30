@@ -172,23 +172,34 @@ Page({
     }
 
     // 若携带 code 兜底且按 id 查无此局，再按 code 查一次
-    const checkExist = await repo.getGatheringById(targetId);
+    let initialSnapshot = await repo.getGatheringById(targetId);
     if (isStale()) return;
-    if (!checkExist && this._pendingCode) {
+    if (!initialSnapshot && this._pendingCode) {
       const fallbackByCode = await repo.getGatheringByCode(this._pendingCode);
       if (isStale()) return;
       if (fallbackByCode && fallbackByCode.gathering) {
         targetId = fallbackByCode.gathering.id;
+        initialSnapshot = fallbackByCode;
         this.setData({ gatheringId: targetId });
       }
     }
 
     if (isStale()) return;
 
+    // 已拉到最新房间数据时立即首屏渲染，消除 pgdoc 切轮询期间的短暂空白等待
+    if (initialSnapshot && initialSnapshot.gathering) {
+      this._applySnapshot(
+        initialSnapshot.gathering,
+        initialSnapshot.responses || [],
+        !app.getModeInfo().isLocal
+      );
+    }
+
     // 每次 onShow 先关闭旧 watcher 再建立新 watcher，防止重复监听
     this._closeWatcher();
     this._notFoundHandled = false;
     this._watcher = repo.watchGathering(targetId, {
+      initialSnapshot,
       onChange: (snap) => {
         if (isStale() || !snap || !snap.gathering) return;
         // 兼容 realtime 与 cloud_poll，绝不把 cloud_poll 误当成本地降级
@@ -605,18 +616,23 @@ Page({
       confirmText: '撤回',
       confirmColor: '#FF3B30',
       success: async (res) => {
-        if (!res.confirm) return;
-        const repo = app.getRepo();
-        const profile = repo.getActiveProfile();
-        const delRes = await repo.deleteResponse(g.id, profile.clientUid);
-        if (!delRes.ok) {
-          wx.showToast({ title: delRes.error || '撤回失败，请重试', icon: 'none' });
-          return;
-        }
-        app.triggerLightHaptic(60);
-        wx.showToast({ title: '已撤回', icon: 'success' });
-        if (delRes.gathering) {
-          this._applySnapshot(delRes.gathering, delRes.responses || []);
+        if (!res.confirm || this._withdrawInFlight) return;
+        this._withdrawInFlight = true;
+        try {
+          const repo = app.getRepo();
+          const profile = repo.getActiveProfile();
+          const delRes = await repo.deleteResponse(g.id, profile.clientUid);
+          if (!delRes.ok) {
+            wx.showToast({ title: delRes.error || '撤回失败，请重试', icon: 'none' });
+            return;
+          }
+          app.triggerLightHaptic(60);
+          wx.showToast({ title: '已撤回', icon: 'success' });
+          if (delRes.gathering) {
+            this._applySnapshot(delRes.gathering, delRes.responses || []);
+          }
+        } finally {
+          this._withdrawInFlight = false;
         }
       }
     });
@@ -631,20 +647,25 @@ Page({
       confirmText: '删除',
       confirmColor: '#FF3B30',
       success: async (res) => {
-        if (!res.confirm) return;
-        const repo = app.getRepo();
-        const profile = repo.getActiveProfile();
-        const opts = this.data.isLocal ? {} : { operatorUid: profile.clientUid };
-        const delRes = await repo.deleteGathering(g.id, opts);
-        if (!delRes.ok) {
-          wx.showToast({ title: delRes.error || '删除失败', icon: 'none' });
-          return;
+        if (!res.confirm || this._deleteInFlight) return;
+        this._deleteInFlight = true;
+        try {
+          const repo = app.getRepo();
+          const profile = repo.getActiveProfile();
+          const opts = this.data.isLocal ? {} : { operatorUid: profile.clientUid };
+          const delRes = await repo.deleteGathering(g.id, opts);
+          if (!delRes.ok) {
+            wx.showToast({ title: delRes.error || '删除失败', icon: 'none' });
+            return;
+          }
+          this._notFoundHandled = true;
+          this._closeWatcher();
+          app.triggerLightHaptic(60);
+          wx.showToast({ title: '已删除', icon: 'success' });
+          setTimeout(() => this.onBack(), 450);
+        } finally {
+          this._deleteInFlight = false;
         }
-        this._notFoundHandled = true;
-        this._closeWatcher();
-        app.triggerLightHaptic(60);
-        wx.showToast({ title: '已删除', icon: 'success' });
-        setTimeout(() => this.onBack(), 450);
       }
     });
   },
@@ -697,7 +718,8 @@ Page({
   },
 
   async _executeLockDecision() {
-    if (this.data.locking || !this._gathering) return;
+    if (this._lockInFlight || this.data.locking || !this._gathering) return;
+    this._lockInFlight = true;
     const g = this._gathering;
     const sched = this._schedule;
 
@@ -782,18 +804,34 @@ Page({
         : { operatorUid: profile.clientUid, operatorName: profile.nickname };
 
       const res = await repo.lockDecision(g.id, decision, lockOpts);
+      this._lockInFlight = false;
       this.setData({ locking: false });
 
       if (!res.ok) {
-        wx.showToast({ title: res.error || '只有发起人能拍板', icon: 'none' });
+        if (res.code === 'CLOUD_ERROR') {
+          const detailLine = res.errorDetail ? ('\n(' + ui.truncateText(res.errorDetail, 120) + ')') : '';
+          wx.showModal({
+            title: '定下来没保存成功',
+            content: (res.error || '暂时没连上服务器，请稍后再试') + detailLine,
+            showCancel: false,
+            confirmText: '知道了',
+            confirmColor: '#007AFF'
+          });
+        } else {
+          wx.showToast({ title: res.error || '只有发起人能拍板', icon: 'none' });
+        }
         return;
       }
 
+      if (res.gathering) {
+        this._applySnapshot(res.gathering, this._responses);
+      }
       app.triggerLightHaptic(60);
       wx.navigateTo({
         url: '/pages/invite/invite?id=' + encodeURIComponent(g.id)
       });
     } catch (err) {
+      this._lockInFlight = false;
       this.setData({ locking: false });
       wx.showToast({ title: '拍板失败，请重试', icon: 'none' });
     }
@@ -807,27 +845,32 @@ Page({
 
   onUnlockRoom() {
     const g = this._gathering;
-    if (!g) return;
+    if (!g || this._unlockInFlight) return;
     wx.showModal({
       title: '重新调整这场约局？',
       content: '解锁后大家就可以继续改时间和地点了。',
       confirmText: '重新调整',
       confirmColor: '#007AFF',
       success: async (res) => {
-        if (!res.confirm) return;
-        const repo = app.getRepo();
-        const profile = repo.getActiveProfile();
-        const opts = this.data.isLocal
-          ? { operatorUid: g.creatorUid }
-          : { operatorUid: profile.clientUid };
-        const unlockRes = await repo.unlockDecision(g.id, opts);
-        if (!unlockRes.ok) {
-          wx.showToast({ title: unlockRes.error || '解锁失败', icon: 'none' });
-          return;
-        }
-        wx.showToast({ title: '已重新开放', icon: 'success' });
-        if (unlockRes.gathering) {
-          this._applySnapshot(unlockRes.gathering, this._responses);
+        if (!res.confirm || this._unlockInFlight) return;
+        this._unlockInFlight = true;
+        try {
+          const repo = app.getRepo();
+          const profile = repo.getActiveProfile();
+          const opts = this.data.isLocal
+            ? { operatorUid: g.creatorUid }
+            : { operatorUid: profile.clientUid };
+          const unlockRes = await repo.unlockDecision(g.id, opts);
+          if (!unlockRes.ok) {
+            wx.showToast({ title: unlockRes.error || '解锁失败', icon: 'none' });
+            return;
+          }
+          wx.showToast({ title: '已重新开放', icon: 'success' });
+          if (unlockRes.gathering) {
+            this._applySnapshot(unlockRes.gathering, this._responses);
+          }
+        } finally {
+          this._unlockInFlight = false;
         }
       }
     });

@@ -1468,6 +1468,7 @@ class CloudWatchRepository {
     this.lastCloudErrorMsg = '';
     this.lastCloudErrorAt = 0;
     this._envRecoveryStage = 0; // 0: 显式 env；1: wx.cloud.database() 无参；2: 默认绑定环境
+    this._watchUnsupported = false;
 
     this._ensureUserProfile();
     this._initCloud();
@@ -1485,6 +1486,51 @@ class CloudWatchRepository {
     this.lastCloudErrorCode = meta.code;
     this.lastCloudErrorMsg = meta.message;
     this.lastCloudErrorAt = Date.now();
+  }
+
+  _formatCloudErrorDetail(err) {
+    const meta = extractErrorMeta(err);
+    if (!meta.code && !meta.message) return '';
+    return meta.code ? ('[' + meta.code + '] ' + meta.message) : meta.message;
+  }
+
+  /**
+   * 微信云开发 .update() 传入普通嵌套对象时会自动拆成点路径局部合并，
+   * 若原字段为 null（如 decision: null）会直接报 Cannot create field ... in element {decision: null}，
+   * 若为 Map 对象（如 spotVotes / vetoReasons）则无法删掉被取消的旧键。
+   * 统一通过 db.command.set(val) 执行字段级原子整值替换（兼容无 command 的轻量测试 mock）。
+   */
+  _wrapReplaceValue(val) {
+    if (this.db && this.db.command && typeof this.db.command.set === 'function') {
+      return this.db.command.set(val);
+    }
+    return val;
+  }
+
+  /**
+   * 构造不含保留字段（_id / _openid）的纯 JSON 聚会文档，用于 doc.set() 兜底写入
+   */
+  _buildCleanGatheringWritePayload(g) {
+    return {
+      code: g.code,
+      title: g.title,
+      description: g.description || '',
+      creatorUid: g.creatorUid || '',
+      creatorName: g.creatorName || '发起人',
+      mode: g.mode === 'hour' ? 'hour' : 'meal',
+      dates: Array.isArray(g.dates) ? g.dates.slice() : [],
+      slots: Array.isArray(g.slots) ? deepClone(g.slots) : [],
+      durationSlots: g.durationSlots || 1,
+      expectedParticipants: Number.isInteger(g.expectedParticipants) && g.expectedParticipants > 0
+        ? g.expectedParticipants
+        : 0,
+      requiredParticipants: Array.isArray(g.requiredParticipants) ? g.requiredParticipants.slice() : [],
+      spots: Array.isArray(g.spots) ? deepClone(g.spots) : [],
+      status: g.status === 'locked' ? 'locked' : 'open',
+      decision: g.status === 'locked' && g.decision ? deepClone(g.decision) : null,
+      createdAt: g.createdAt || Date.now(),
+      updatedAt: g.updatedAt || Date.now()
+    };
   }
 
   _initCloud() {
@@ -2017,7 +2063,7 @@ class CloudWatchRepository {
         return { ok: true, gathering: deepClone(built.mergedGathering) };
       },
       () => this.fallbackRepo.updateGathering(gatheringId, patch, options),
-      () => ({ ok: false, code: 'CLOUD_ERROR', error: '云端保存失败，请稍后重试' })
+      (err) => ({ ok: false, code: 'CLOUD_ERROR', error: '云端保存失败，请稍后重试', errorDetail: this._formatCloudErrorDetail(err) })
     );
   }
 
@@ -2091,8 +2137,13 @@ class CloudWatchRepository {
         };
 
         if (targetDocId) {
+          // update 使用 db.command.set() 原子替换 spotVotes 与 vetoReasons，彻底清除被取消的旧投票和旧排雷理由
+          const updateData = Object.assign({}, dataToSave, {
+            spotVotes: this._wrapReplaceValue(normalized.spotVotes),
+            vetoReasons: this._wrapReplaceValue(normalized.vetoReasons)
+          });
           try {
-            await rCol.doc(targetDocId).update({ data: dataToSave });
+            await rCol.doc(targetDocId).update({ data: updateData });
             normalized._id = targetDocId;
             this._saveDocId(gatheringId, clientUid, targetDocId);
           } catch (updErr) {
@@ -2124,7 +2175,7 @@ class CloudWatchRepository {
         };
       },
       () => this.fallbackRepo.submitResponse(gatheringId, payload, options),
-      () => ({ ok: false, code: 'CLOUD_ERROR', error: '云端提交失败，请稍后重试' })
+      (err) => ({ ok: false, code: 'CLOUD_ERROR', error: '云端提交失败，请稍后重试', errorDetail: this._formatCloudErrorDetail(err) })
     );
   }
 
@@ -2183,7 +2234,7 @@ class CloudWatchRepository {
         };
       },
       () => this.fallbackRepo.deleteResponse(gatheringId, targetClientUid),
-      () => ({ ok: false, code: 'CLOUD_ERROR', error: '撤回失败，请稍后重试' })
+      (err) => ({ ok: false, code: 'CLOUD_ERROR', error: '撤回失败，请稍后重试', errorDetail: this._formatCloudErrorDetail(err) })
     );
   }
 
@@ -2207,11 +2258,20 @@ class CloudWatchRepository {
           lockedBy: opts.operatorName || this.getActiveProfile().nickname || gathering.creatorName
         });
 
+        const nextGathering = Object.assign({}, gathering, {
+          status: 'locked',
+          decision: decisionObj,
+          updatedAt: now
+        });
+
+        const docRef = this.db.collection(envConfig.COLLECTIONS.GATHERINGS).doc(gatheringId);
+        let updateRes = null;
         try {
-          await this.db.collection(envConfig.COLLECTIONS.GATHERINGS).doc(gatheringId).update({
+          // 必须通过 _wrapReplaceValue (_.set) 整值替换原 decision: null，避免点路径写入报错
+          updateRes = await docRef.update({
             data: {
               status: 'locked',
-              decision: decisionObj,
+              decision: this._wrapReplaceValue(decisionObj),
               updatedAt: now
             }
           });
@@ -2220,7 +2280,29 @@ class CloudWatchRepository {
             this._recordCloudError(err);
             return { ok: false, code: 'FORBIDDEN', error: '只有发起人可以拍板定下来' };
           }
-          throw err;
+          if (isCloudInvalidEnvError(err)) {
+            throw err;
+          }
+          // pgdoc 极端场景兜底：若 update 仍被嵌套对象结构拦截，回退 doc.set() 整文档安全覆写
+          if (typeof docRef.set === 'function') {
+            try {
+              updateRes = await docRef.set({
+                data: this._buildCleanGatheringWritePayload(nextGathering)
+              });
+            } catch (setErr) {
+              if (isCloudPermissionError(setErr)) {
+                this._recordCloudError(setErr);
+                return { ok: false, code: 'FORBIDDEN', error: '只有发起人可以拍板定下来' };
+              }
+              throw setErr;
+            }
+          } else {
+            throw err;
+          }
+        }
+
+        if (updateRes && updateRes.stats && updateRes.stats.updated === 0 && rawDoc.status !== 'locked') {
+          return { ok: false, code: 'FORBIDDEN', error: '只有发起人可以拍板定下来' };
         }
 
         gathering.status = 'locked';
@@ -2229,7 +2311,7 @@ class CloudWatchRepository {
         return { ok: true, gathering };
       },
       () => this.fallbackRepo.lockDecision(gatheringId, decision, options),
-      () => ({ ok: false, code: 'CLOUD_ERROR', error: '云端保存失败，请稍后重试' })
+      (err) => ({ ok: false, code: 'CLOUD_ERROR', error: '云端保存失败，请稍后重试', errorDetail: this._formatCloudErrorDetail(err) })
     );
   }
 
@@ -2248,11 +2330,19 @@ class CloudWatchRepository {
         }
 
         const now = Date.now();
+        const nextGathering = Object.assign({}, gathering, {
+          status: 'open',
+          decision: null,
+          updatedAt: now
+        });
+
+        const docRef = this.db.collection(envConfig.COLLECTIONS.GATHERINGS).doc(gatheringId);
+        let updateRes = null;
         try {
-          await this.db.collection(envConfig.COLLECTIONS.GATHERINGS).doc(gatheringId).update({
+          updateRes = await docRef.update({
             data: {
               status: 'open',
-              decision: null,
+              decision: this._wrapReplaceValue(null),
               updatedAt: now
             }
           });
@@ -2261,7 +2351,28 @@ class CloudWatchRepository {
             this._recordCloudError(err);
             return { ok: false, code: 'FORBIDDEN', error: '只有发起人可以重新调整' };
           }
-          throw err;
+          if (isCloudInvalidEnvError(err)) {
+            throw err;
+          }
+          if (typeof docRef.set === 'function') {
+            try {
+              updateRes = await docRef.set({
+                data: this._buildCleanGatheringWritePayload(nextGathering)
+              });
+            } catch (setErr) {
+              if (isCloudPermissionError(setErr)) {
+                this._recordCloudError(setErr);
+                return { ok: false, code: 'FORBIDDEN', error: '只有发起人可以重新调整' };
+              }
+              throw setErr;
+            }
+          } else {
+            throw err;
+          }
+        }
+
+        if (updateRes && updateRes.stats && updateRes.stats.updated === 0 && rawDoc.status === 'locked') {
+          return { ok: false, code: 'FORBIDDEN', error: '只有发起人可以重新调整' };
         }
 
         gathering.status = 'open';
@@ -2270,7 +2381,7 @@ class CloudWatchRepository {
         return { ok: true, gathering };
       },
       () => this.fallbackRepo.unlockDecision(gatheringId, options),
-      () => ({ ok: false, code: 'CLOUD_ERROR', error: '云端保存失败，请稍后重试' })
+      (err) => ({ ok: false, code: 'CLOUD_ERROR', error: '云端保存失败，请稍后重试', errorDetail: this._formatCloudErrorDetail(err) })
     );
   }
 
@@ -2315,7 +2426,7 @@ class CloudWatchRepository {
         return { ok: true, id: gatheringId };
       },
       () => this.fallbackRepo.deleteGathering(gatheringId, options),
-      () => ({ ok: false, code: 'CLOUD_ERROR', error: '删除失败，请稍后重试' })
+      (err) => ({ ok: false, code: 'CLOUD_ERROR', error: '删除失败，请稍后重试', errorDetail: this._formatCloudErrorDetail(err) })
     );
   }
 
@@ -2414,6 +2525,15 @@ class CloudWatchRepository {
     let lastEmittedSig = '';
     let switchedToPoll = false;
 
+    const initialSnap = cbs.initialSnapshot;
+    const hasInitialSnap = Boolean(initialSnap && initialSnap.gathering);
+    if (hasInitialSnap) {
+      lastEmittedSig = computeSnapshotSignature(
+        initialSnap.gathering,
+        Array.isArray(initialSnap.responses) ? initialSnap.responses : []
+      );
+    }
+
     const closeCloudWatchers = () => {
       if (gWatcher && typeof gWatcher.close === 'function') {
         try { gWatcher.close(); } catch (e) { /* ignore */ }
@@ -2479,17 +2599,21 @@ class CloudWatchRepository {
       }
     };
 
-    const switchToCloudPolling = (err) => {
+    const switchToCloudPolling = (err, options) => {
       if (closed || switchedToPoll) return;
       switchedToPoll = true;
+      const opts = options || {};
       if (err) {
+        this._watchUnsupported = true;
         this._recordCloudError(err);
       }
       closeCloudWatchers();
       this.watchMode = 'cloud_poll';
 
-      // 立即同步拉取一次云端快照（零等待），再开启周期轮询
-      pollOnce();
+      // 若调用方尚未渲染初始快照，立即拉取一次；若刚预渲染过则等下一拍周期轮询避免双次重复读取
+      if (!opts.skipImmediatePoll) {
+        pollOnce();
+      }
       pollTimer = setInterval(pollOnce, pollMs);
     };
 
@@ -2497,8 +2621,13 @@ class CloudWatchRepository {
       const gDoc = this.db.collection(envConfig.COLLECTIONS.GATHERINGS).doc(gatheringId);
       const rQuery = this.db.collection(envConfig.COLLECTIONS.RESPONSES).where({ gatheringId });
 
-      if (typeof gDoc.watch !== 'function' || typeof rQuery.watch !== 'function') {
-        switchToCloudPolling(new Error('当前云数据库驱动不支持 watch 实时变更流，自动切换云端轮询'));
+      if (this._watchUnsupported) {
+        switchToCloudPolling(null, { skipImmediatePoll: hasInitialSnap });
+      } else if (typeof gDoc.watch !== 'function' || typeof rQuery.watch !== 'function') {
+        switchToCloudPolling(
+          new Error('当前云数据库驱动不支持 watch 实时变更流，自动切换云端轮询'),
+          { skipImmediatePoll: hasInitialSnap }
+        );
       } else {
         gWatcher = gDoc.watch({
           onChange: (snapshot) => {

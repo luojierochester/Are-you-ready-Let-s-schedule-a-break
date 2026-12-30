@@ -284,19 +284,24 @@ Page({
       confirmText: '删除',
       confirmColor: '#FF3B30',
       success: async (res) => {
-        if (!res.confirm) return;
-        const repo = app.getRepo();
-        const modeInfo = app.getModeInfo();
-        const profile = repo.getActiveProfile();
-        const opts = modeInfo.isLocal ? {} : { operatorUid: profile.clientUid };
-        const delRes = await repo.deleteGathering(id, opts);
-        if (!delRes.ok) {
-          wx.showToast({ title: delRes.error || '删除失败', icon: 'none' });
-          return;
+        if (!res.confirm || this._deleteInFlight) return;
+        this._deleteInFlight = true;
+        try {
+          const repo = app.getRepo();
+          const modeInfo = app.getModeInfo();
+          const profile = repo.getActiveProfile();
+          const opts = modeInfo.isLocal ? {} : { operatorUid: profile.clientUid };
+          const delRes = await repo.deleteGathering(id, opts);
+          if (!delRes.ok) {
+            wx.showToast({ title: delRes.error || '删除失败', icon: 'none' });
+            return;
+          }
+          app.triggerLightHaptic(60);
+          wx.showToast({ title: '已删除', icon: 'success' });
+          this.refreshList();
+        } finally {
+          this._deleteInFlight = false;
         }
-        app.triggerLightHaptic(60);
-        wx.showToast({ title: '已删除', icon: 'success' });
-        this.refreshList();
       }
     });
   },
@@ -344,7 +349,7 @@ Page({
   },
 
   async onConfirmJoin() {
-    if (this.data.joining) return;
+    if (this._joinInFlight || this.data.joining) return;
 
     const raw = String(this.data.joinCodeInput || '').trim();
     if (!raw) {
@@ -353,6 +358,7 @@ Page({
     }
 
     const repo = app.getRepo();
+    this._joinInFlight = true;
     this.setData({ joining: true, joinError: '' });
 
     try {
@@ -434,6 +440,8 @@ Page({
         joining: false,
         joinError: '没连上云端，请检查网络后重试'
       });
+    } finally {
+      this._joinInFlight = false;
     }
   },
 

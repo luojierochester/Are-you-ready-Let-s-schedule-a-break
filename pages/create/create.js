@@ -577,7 +577,7 @@ Page({
   },
 
   async _executeSubmit() {
-    if (this.data.submitting) return;
+    if (this._submitLock || this.data.submitting) return;
 
     const selectedDates = this.data.allDates
       .filter((d) => d.selected)
@@ -609,6 +609,7 @@ Page({
     const durationSlots = mode === 'hour' ? this.data.durationSlots : 1;
     const finalSpots = this.data.spots.map((s, idx) => cloneSpotWithMeta(s, idx)).filter(Boolean);
 
+    this._submitLock = true;
     this.setData({ submitting: true });
 
     try {
@@ -632,6 +633,7 @@ Page({
         );
 
         if (!updRes || !updRes.ok) {
+          this._submitLock = false;
           this.setData({ submitting: false });
           wx.showToast({ title: (updRes && updRes.error) || '保存失败，请重试', icon: 'none' });
           return;
@@ -668,6 +670,7 @@ Page({
         url: '/pages/room/room?id=' + encodeURIComponent(created.id) + '&justCreated=1'
       });
     } catch (err) {
+      this._submitLock = false;
       this.setData({ submitting: false });
       const repo = app.getRepo();
       const diag = (repo && typeof repo.getCloudDiagnostics === 'function')

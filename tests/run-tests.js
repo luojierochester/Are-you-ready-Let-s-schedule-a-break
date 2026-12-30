@@ -2692,6 +2692,164 @@ test('29. CloudWatchRepository 遇 -501000 Environment not found 自动回退无
   assert.strictEqual(attemptCountC, 3, '最多尝试 3 次（显式 env / 无参 db / 默认 env），绝不死循环');
 });
 
+test('30. CloudBase 真机语义：lockDecision/unlockDecision/submitResponse 使用 db.command.set 替换 null 与清旧票 + doc.set 兜底', async () => {
+  // 严格仿真真实微信云开发 MongoDB/pgdoc 语义：
+  // 1) update 传入普通对象到 decision: null 时必抛 Cannot create field ... in element {decision: null}
+  // 2) update 传入普通对象到 spotVotes/vetoReasons 时只做浅合并而不删旧键；传入 _.set(val) 时整值替换！
+  const SET_TAG = '__WX_CMD_SET__';
+  const dbStore = { gatherings: {}, gathering_responses: {} };
+  let forceUpdateFailOnLock = false;
+  let setFallbackCalls = 0;
+
+  function applyRealCloudUpdate(colName, targetDoc, patch) {
+    Object.keys(patch).forEach((k) => {
+      const val = patch[k];
+      if (val && typeof val === 'object' && val[SET_TAG] === true) {
+        targetDoc[k] = val.value === null ? null : JSON.parse(JSON.stringify(val.value));
+        return;
+      }
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        if (targetDoc[k] === null) {
+          const err = new Error("Cannot create field 'dateKey' in element {" + k + ': null}');
+          err.errCode = -502001;
+          throw err;
+        }
+        // 真实云开发默认合并普通对象，不删除旧键
+        targetDoc[k] = Object.assign({}, targetDoc[k] || {}, JSON.parse(JSON.stringify(val)));
+        return;
+      }
+      targetDoc[k] = val;
+    });
+  }
+
+  const mockWxStrict = {
+    cloud: {
+      init() {},
+      database() {
+        return {
+          command: {
+            set(value) {
+              return { [SET_TAG]: true, value };
+            }
+          },
+          collection(colName) {
+            const store = dbStore[colName];
+            return {
+              async add({ data }) {
+                // add() 绝不能收到 db.command.set 包装对象
+                Object.keys(data).forEach((k) => {
+                  assert.ok(!(data[k] && data[k][SET_TAG]), 'add() 不允许传入 db.command.set 包装对象: ' + k);
+                });
+                const id = colName + '_' + (Object.keys(store).length + 1);
+                store[id] = Object.assign({ _id: id, _openid: 'oid_host' }, JSON.parse(JSON.stringify(data)));
+                return { _id: id };
+              },
+              doc(id) {
+                return {
+                  async get() {
+                    if (!store[id]) throw new Error('not found');
+                    return { data: JSON.parse(JSON.stringify(store[id])) };
+                  },
+                  async update({ data }) {
+                    if (colName === 'gatherings' && data.status === 'locked' && forceUpdateFailOnLock) {
+                      const err = new Error('pgdoc update unsupported');
+                      err.errCode = -502001;
+                      throw err;
+                    }
+                    applyRealCloudUpdate(colName, store[id], data);
+                    return { stats: { updated: 1 } };
+                  },
+                  async set({ data }) {
+                    setFallbackCalls++;
+                    assert.strictEqual(data._id, undefined, 'doc.set 不能包含保留字段 _id');
+                    assert.strictEqual(data._openid, undefined, 'doc.set 不能包含保留字段 _openid');
+                    store[id] = Object.assign({ _id: id, _openid: store[id]._openid }, JSON.parse(JSON.stringify(data)));
+                    return { stats: { updated: 1 } };
+                  },
+                  async remove() {
+                    delete store[id];
+                    return { stats: { removed: 1 } };
+                  }
+                };
+              },
+              where(cond) {
+                return {
+                  limit() { return this; },
+                  async get() {
+                    const arr = Object.values(store).filter((doc) =>
+                      Object.keys(cond).every((k) => doc[k] === cond[k])
+                    );
+                    return { data: JSON.parse(JSON.stringify(arr)) };
+                  }
+                };
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const repo = new repoModule.CloudWatchRepository({
+    envId: 'isolated-mollusk-d7ea5ei11135eec',
+    wxRef: mockWxStrict,
+    storage: repoModule.createMemoryStorage(),
+    seedDemo: false
+  });
+  repo.setActiveProfile({ nickname: '罗钟杰' });
+
+  // 1) 创建房间（初始 decision: null）
+  const g = await repo.createGathering({
+    title: '元旦小聚',
+    dates: ['2026-12-31'],
+    mode: 'meal',
+    spots: [{ id: 's1', name: '融创茂' }, { id: 's2', name: '万象城' }]
+  });
+  assert.strictEqual(dbStore.gatherings[g.id].decision, null);
+
+  // 2) 首次填档投 s1=2、s2=-1(太远)，再改档撤掉 s2 投票 -> 必须彻底清除旧键 s2
+  await repo.submitResponse(g.id, {
+    availability: [2, 0, 0],
+    spotVotes: { s1: 2, s2: -1 },
+    vetoReasons: { s2: '太远' }
+  });
+  const afterEdit = await repo.submitResponse(g.id, {
+    availability: [2, 2, 0],
+    spotVotes: { s1: 2 },
+    vetoReasons: {}
+  });
+  assert.strictEqual(afterEdit.ok, true);
+  assert.deepStrictEqual(afterEdit.responses[0].spotVotes, { s1: 2 }, '改档取消的地点投票必须从云端彻底清除');
+  assert.deepStrictEqual(afterEdit.responses[0].vetoReasons, {}, '改档取消的排雷理由必须从云端彻底清除');
+
+  // 3) 拍板锁定：原 decision 为 null，借助 db.command.set() 一次成功绝不报 Cannot create field
+  const lockRes = await repo.lockDecision(g.id, {
+    dateKey: '2026-12-31',
+    timeTitle: '周四 晚上',
+    spotId: 's1',
+    spotName: '融创茂'
+  });
+  assert.strictEqual(lockRes.ok, true, 'lockDecision 必须成功覆盖原 decision: null');
+  assert.strictEqual(dbStore.gatherings[g.id].status, 'locked');
+  assert.strictEqual(dbStore.gatherings[g.id].decision.spotName, '融创茂');
+
+  // 4) 解锁重开 -> 再次拍板（开启 update 失败兜底测试 -> 自动走 doc.set 成功）
+  const unlockRes = await repo.unlockDecision(g.id);
+  assert.strictEqual(unlockRes.ok, true);
+  assert.strictEqual(dbStore.gatherings[g.id].decision, null);
+
+  forceUpdateFailOnLock = true;
+  const lockRes2 = await repo.lockDecision(g.id, {
+    dateKey: '2026-12-31',
+    timeTitle: '周四 下午',
+    spotId: 's2',
+    spotName: '万象城'
+  });
+  assert.strictEqual(lockRes2.ok, true, 'update 遇 pgdoc 异常时 doc.set 兜底必须成功');
+  assert.strictEqual(setFallbackCalls, 1);
+  assert.strictEqual(dbStore.gatherings[g.id].decision.spotName, '万象城');
+});
+
 // =========================================================================
 // 执行全部测试
 // =========================================================================

@@ -680,7 +680,7 @@ Page({
   // ==================== 提交填档 & 撤回填写 ====================
 
   async onSubmitFill() {
-    if (this.data.submitting || !this._gathering) return;
+    if (this._submitLock || this.data.submitting || !this._gathering) return;
 
     const repo = app.getRepo();
     const hasAnyAvail = this._availability.some((v) => v > 0);
@@ -717,6 +717,7 @@ Page({
       return;
     }
 
+    this._submitLock = true;
     this.setData({ submitting: true });
 
     try {
@@ -733,6 +734,7 @@ Page({
       });
 
       if (!res.ok) {
+        this._submitLock = false;
         this.setData({ submitting: false });
         if (res.code === 'ROOM_LOCKED') {
           wx.showModal({
@@ -766,13 +768,14 @@ Page({
         }
       }, 450);
     } catch (err) {
+      this._submitLock = false;
       this.setData({ submitting: false });
       wx.showToast({ title: '保存失败，再试一次', icon: 'none' });
     }
   },
 
   onWithdrawFill() {
-    if (!this._gathering || this.data.submitting) return;
+    if (!this._gathering || this._submitLock || this.data.submitting) return;
     app.triggerLightHaptic(50);
 
     wx.showModal({
@@ -781,13 +784,15 @@ Page({
       confirmText: '撤回',
       confirmColor: '#FF3B30',
       success: async (res) => {
-        if (!res.confirm) return;
+        if (!res.confirm || this._submitLock) return;
+        this._submitLock = true;
         this.setData({ submitting: true });
         try {
           const repo = app.getRepo();
           const profile = repo.getActiveProfile();
           const delRes = await repo.deleteResponse(this._gathering.id, profile.clientUid);
           if (!delRes.ok) {
+            this._submitLock = false;
             this.setData({ submitting: false });
             wx.showToast({ title: delRes.error || '撤回失败，请重试', icon: 'none' });
             return;
@@ -805,6 +810,7 @@ Page({
             }
           }, 450);
         } catch (err) {
+          this._submitLock = false;
           this.setData({ submitting: false });
           wx.showToast({ title: '撤回失败，请重试', icon: 'none' });
         }

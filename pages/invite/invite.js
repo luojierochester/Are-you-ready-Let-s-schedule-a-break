@@ -55,6 +55,7 @@ Page({
     attendeeCount: 0,
     attendeeCols: 6,
     attendeeSlots: [],
+    canUnlock: false,
     generating: false
   },
 
@@ -234,6 +235,14 @@ Page({
       attendeeCount
     };
 
+    const modeInfo = app.getModeInfo();
+    const profile = repo.getActiveProfile() || {};
+    const myUid = profile.clientUid || '';
+    const isHost = Boolean(
+      g.creatorUid && (g.creatorUid === myUid || g._openid === myUid)
+    );
+    const canUnlock = isHost || modeInfo.isLocal;
+
     this.setData({
       gatheringId: g.id,
       roomCode: g.code,
@@ -250,7 +259,8 @@ Page({
       hasSpotLocation,
       attendeeCount,
       attendeeCols,
-      attendeeSlots
+      attendeeSlots,
+      canUnlock
     });
   },
 
@@ -437,6 +447,44 @@ Page({
       this.setData({ generating: false });
       wx.showToast({ title: '生成失败，请重试', icon: 'none' });
     }
+  },
+
+  onUnlockFromInvite() {
+    const g = this._gathering;
+    if (!g || !this.data.canUnlock || this._unlocking) return;
+    app.triggerLightHaptic(50);
+    wx.showModal({
+      title: '重新调整这场约局？',
+      content: '解锁后大家就可以继续改时间和地点了。',
+      confirmText: '重新调整',
+      confirmColor: '#007AFF',
+      success: async (res) => {
+        if (!res.confirm || this._unlocking) return;
+        this._unlocking = true;
+        try {
+          const repo = app.getRepo();
+          const modeInfo = app.getModeInfo();
+          const profile = repo.getActiveProfile() || {};
+          const opts = modeInfo.isLocal
+            ? { operatorUid: g.creatorUid }
+            : { operatorUid: profile.clientUid };
+          const unlockRes = await repo.unlockDecision(g.id, opts);
+          if (!unlockRes.ok) {
+            wx.showToast({ title: unlockRes.error || '解锁失败，请重试', icon: 'none' });
+            return;
+          }
+          app.triggerLightHaptic(60);
+          wx.showToast({ title: '已重新开放', icon: 'success' });
+          setTimeout(() => {
+            wx.redirectTo({
+              url: '/pages/room/room?id=' + encodeURIComponent(g.id)
+            });
+          }, 350);
+        } finally {
+          this._unlocking = false;
+        }
+      }
+    });
   },
 
   onBack() {
